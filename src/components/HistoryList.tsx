@@ -8,12 +8,13 @@ import {
   type DownloadRecord,
   type DownloadStatus,
 } from "@/lib/db";
-import { formatDateId, formatFileSize } from "@/lib/format";
+import { formatFileSize, formatRelativeDate } from "@/lib/format";
 import { ConfirmDialog } from "./ConfirmDialog";
 import {
   AlertIcon,
   CheckIcon,
   CloseIcon,
+  CopyIcon,
   DownloadIcon,
   RefreshIcon,
   TrashIcon,
@@ -97,6 +98,7 @@ export function HistoryList({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<PendingDialog>({ kind: "none" });
 
   const loadItems = useCallback(async () => {
@@ -139,6 +141,28 @@ export function HistoryList({
       active = false;
     };
   }, [refreshKey]);
+
+  async function handleCopyLink(item: DownloadRecord) {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.clipboard ||
+      typeof navigator.clipboard.writeText !== "function"
+    ) {
+      setError("Browser tidak mendukung salin otomatis. Silakan salin link manual.");
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(item.sourceUrl);
+      setCopiedId(item.id);
+      setNotice("Link disalin.");
+      setTimeout(() => {
+        setCopiedId((prev) => (prev === item.id ? null : prev));
+      }, 2_500);
+    } catch {
+      setError("Gagal menyalin link ke clipboard.");
+    }
+  }
 
   async function handleConfirmDelete() {
     const current = dialog;
@@ -267,7 +291,7 @@ export function HistoryList({
                       <span className="font-mono tabular-nums">
                         {formatFileSize(item.fileSizeBytes)}
                       </span>
-                      <span>{formatDateId(item.createdAt)}</span>
+                      <span>{formatRelativeDate(item.createdAt)}</span>
                     </div>
 
                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -283,6 +307,24 @@ export function HistoryList({
                           <DownloadIcon className="h-3.5 w-3.5" />
                         )}
                         <span>{isRetry ? "Coba lagi" : "Unduh ulang"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyLink(item)}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-surface-subtle active:bg-border/50"
+                      >
+                        {copiedId === item.id ? (
+                          <>
+                            <CheckIcon className="h-3.5 w-3.5 text-success" />
+                            <span>Link disalin</span>
+                          </>
+                        ) : (
+                          <>
+                            <CopyIcon className="h-3.5 w-3.5" />
+                            <span>Salin link</span>
+                          </>
+                        )}
                       </button>
 
                       <button

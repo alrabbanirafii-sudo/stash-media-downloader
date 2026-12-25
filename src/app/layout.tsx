@@ -20,11 +20,13 @@ export const metadata: Metadata = {
   title: "TikTok Downloader Tanpa Watermark",
   description:
     "Unduh video TikTok tanpa watermark dalam format MP4 atau MP3 dengan cepat, tanpa login, dan tanpa iklan.",
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#0F6E6E",
 };
 
 export default function RootLayout({

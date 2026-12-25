@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getVideoInfo } from "@/app/actions";
 import { useDownload } from "@/hooks/useDownload";
@@ -11,6 +12,7 @@ import {
   savePreferencesSafe,
 } from "@/lib/preferences";
 import type { VideoInfo, VideoOption } from "@/types/video";
+import { ClipboardSuggestion } from "./ClipboardSuggestion";
 import { DownloadButton } from "./DownloadButton";
 import { ErrorMessage } from "./ErrorMessage";
 import { LinkInput } from "./LinkInput";
@@ -194,6 +196,14 @@ export function DownloaderApp() {
       </header>
 
       <main className="flex-1 space-y-4">
+        <ClipboardSuggestion
+          currentInput={urlInput}
+          onAccept={(normalizedUrl, rawUrl) => {
+            setUrlInput(rawUrl);
+            void fetchInfo(normalizedUrl);
+          }}
+        />
+
         <LinkInput
           value={urlInput}
           onChange={setUrlInput}
@@ -290,9 +300,17 @@ export function DownloaderApp() {
         />
       </main>
 
-      <footer className="mt-8 border-t border-border pt-4 text-xs leading-relaxed text-ink-muted">
-        Tanpa login, tanpa pelacak, tanpa penyimpanan di server. Unduh hanya
-        untuk keperluan pribadi dan hormati hak cipta pembuat konten.
+      <footer className="mt-8 flex flex-col gap-3 border-t border-border pt-4 text-xs leading-relaxed text-ink-muted sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          Tanpa login, tanpa pelacak, tanpa penyimpanan di server. Unduh hanya
+          untuk keperluan pribadi dan hormati hak cipta pembuat konten.
+        </p>
+        <Link
+          href="/cara-pakai"
+          className="inline-flex min-h-11 shrink-0 items-center font-semibold text-accent underline underline-offset-4 hover:text-accent-hover"
+        >
+          Cara Pakai
+        </Link>
       </footer>
     </div>
   );

@@ -2,7 +2,7 @@
 
 - Stack: Next.js App Router + Tailwind CSS v4 + Server Actions + IndexedDB (riwayat unduhan lokal di perangkat)
 - Total Task: 12
-- Selesai: 9
+- Selesai: 10
 
 ## Fase 1: Fondasi Proyek & Skema Data
 
@@ -455,7 +455,7 @@ Konteks File Referensi:
 
 ## Fase 4: Validasi & Finishing
 
-### [ ] T-10: Fitur kenyamanan ringan dan halaman Cara Pakai
+### [x] T-10: Fitur kenyamanan ringan dan halaman Cara Pakai
 
 - **Kompleksitas:** LOW
 - **Rekomendasi Model:** Fast / Flash Tier (Gemini Flash / Flash Lite, Claude Haiku, GPT-4.1 mini)
