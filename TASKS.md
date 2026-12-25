@@ -2,7 +2,7 @@
 
 - Stack: Next.js App Router + Tailwind CSS v4 + Server Actions + IndexedDB (riwayat unduhan lokal di perangkat)
 - Total Task: 12
-- Selesai: 11
+- Selesai: 12
 
 ## Fase 1: Fondasi Proyek & Skema Data
 
@@ -538,7 +538,7 @@ Konteks File Referensi:
 - Acuan UX & UI: baca `DESIGN.md` (inventaris layar, state matrix, dan delegasi/aturan visual agent).
 ```
 
-### [ ] T-12: Uji alur end-to-end dan perapian galat
+### [x] T-12: Uji alur end-to-end dan perapian galat
 
 - **Kompleksitas:** MEDIUM
 - **Rekomendasi Model:** Medium / Balanced Tier (Gemini Neon Medium / Pro, Claude Sonnet, GPT-4.1)

@@ -269,7 +269,10 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
           return;
         }
 
-        const headerLengthRaw = Number(response.headers.get("content-length"));
+        const headerLengthRaw = Number(
+          response.headers.get("content-length") ||
+            response.headers.get("x-content-length")
+        );
         const contentLengthHeader =
           Number.isFinite(headerLengthRaw) && headerLengthRaw > 0
             ? headerLengthRaw

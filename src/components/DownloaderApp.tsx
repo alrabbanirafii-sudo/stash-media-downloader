@@ -153,7 +153,12 @@ export function DownloaderApp() {
 
   function handleFormatChange(nextFormat: DownloadFormat) {
     setFormat(nextFormat);
-    setQualityFallbackNotice(null);
+    if (nextFormat === "mp4" && video) {
+      const picked = pickInitialQuality(defaultQuality, video.options);
+      setQualityFallbackNotice(picked.notice);
+    } else {
+      setQualityFallbackNotice(null);
+    }
     if (download.status !== "downloading") {
       download.reset();
     }

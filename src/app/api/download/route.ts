@@ -74,7 +74,9 @@ function buildDownloadHeaders(
   );
   headers.set("Content-Type", contentType);
   if (contentLength !== null && Number.isFinite(contentLength) && contentLength > 0) {
-    headers.set("Content-Length", String(Math.floor(contentLength)));
+    const lengthStr = String(Math.floor(contentLength));
+    headers.set("Content-Length", lengthStr);
+    headers.set("X-Content-Length", lengthStr);
   }
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
