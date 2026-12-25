@@ -218,7 +218,11 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
     async (
       params: StartDownloadParams,
       keepBatchState: boolean
-    ): Promise<boolean> => {
+    ): Promise<{
+      ok: boolean;
+      errorCode: AppErrorCode | null;
+      errorMessage: string | null;
+    }> => {
       if (abortRef.current) {
         abortRef.current.abort();
       }
@@ -327,7 +331,7 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
             params.estimatedSizeBytes ?? 0,
             onHistoryChange
           );
-          return false;
+          return { ok: false, errorCode: code, errorMessage: message };
         }
 
         if (!response.body) {
@@ -340,7 +344,11 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
             params.estimatedSizeBytes ?? 0,
             onHistoryChange
           );
-          return false;
+          return {
+            ok: false,
+            errorCode: "NETWORK_ERROR",
+            errorMessage: ERROR_MESSAGES.NETWORK_ERROR,
+          };
         }
 
         const headerLengthRaw = Number(
@@ -379,20 +387,25 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
           if (manualCancelRef.current || controller.signal.aborted) {
             setStatus("cancelled");
             await saveHistorySafe(params, "dibatalkan", received, onHistoryChange);
-            return false;
+            return { ok: false, errorCode: null, errorMessage: null };
           }
+          const incompleteMsg =
+            "Unduhan tidak lengkap karena koneksi terputus. Coba lagi.";
           setStatus("error");
           setErrorCode("NETWORK_ERROR");
-          setErrorMessage(
-            "Unduhan tidak lengkap karena koneksi terputus. Coba lagi."
-          );
+          setErrorMessage(incompleteMsg);
           await saveHistorySafe(params, "gagal", received, onHistoryChange);
-          return false;
+          return {
+            ok: false,
+            errorCode: "NETWORK_ERROR",
+            errorMessage: incompleteMsg,
+          };
         }
 
         const blob = new Blob(chunks as BlobPart[], {
           type: getMimeType(params.format),
         });
+        chunks.length = 0;
         triggerBlobDownload(blob, resolvedFileName);
 
         setTotalBytes(received);
@@ -401,7 +414,7 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
           setDownloadedSlides((prev) => ({ ...prev, [slideIndex]: true }));
         }
         await saveHistorySafe(params, "selesai", received, onHistoryChange);
-        return true;
+        return { ok: true, errorCode: null, errorMessage: null };
       } catch (error) {
         const wasAbort =
           manualCancelRef.current ||
@@ -412,14 +425,18 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
         if (wasAbort) {
           setStatus("cancelled");
           await saveHistorySafe(params, "dibatalkan", received, onHistoryChange);
-          return false;
+          return { ok: false, errorCode: null, errorMessage: null };
         }
 
         setStatus("error");
         setErrorCode("NETWORK_ERROR");
         setErrorMessage(ERROR_MESSAGES.NETWORK_ERROR);
         await saveHistorySafe(params, "gagal", received, onHistoryChange);
-        return false;
+        return {
+          ok: false,
+          errorCode: "NETWORK_ERROR",
+          errorMessage: ERROR_MESSAGES.NETWORK_ERROR,
+        };
       } finally {
         if (abortRef.current === controller) {
           abortRef.current = null;
@@ -437,7 +454,8 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
       batchAbortRef.current?.abort();
       batchAbortRef.current = null;
       setBatchProgress(null);
-      return runSingleDownload(params, false);
+      const outcome = await runSingleDownload(params, false);
+      return outcome.ok;
     },
     [runSingleDownload]
   );
@@ -454,6 +472,10 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
       setBatchProgress({ current: 0, total: items.length });
 
       let succeeded = 0;
+      let failed = 0;
+      let rateLimited = false;
+      let lastErrorMessage: string | null = null;
+
       for (let i = 0; i < items.length; i += 1) {
         if (batchController.signal.aborted || manualCancelRef.current) {
           setStatus("cancelled");
@@ -461,12 +483,19 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
         }
 
         setBatchProgress({ current: i + 1, total: items.length });
-        const ok = await runSingleDownload(items[i], true);
-        if (ok) {
+        const outcome = await runSingleDownload(items[i], true);
+        if (outcome.ok) {
           succeeded += 1;
         } else if (manualCancelRef.current || batchController.signal.aborted) {
           setStatus("cancelled");
           break;
+        } else {
+          failed += 1;
+          lastErrorMessage = outcome.errorMessage ?? ERROR_MESSAGES.NETWORK_ERROR;
+          if (outcome.errorCode === "RATE_LIMITED") {
+            rateLimited = true;
+            break;
+          }
         }
 
         if (i < items.length - 1) {
@@ -483,8 +512,27 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
       }
       setActiveSlideIndex(null);
       setBatchProgress(null);
-      if (succeeded > 0 && !manualCancelRef.current) {
+
+      if (manualCancelRef.current || batchController.signal.aborted) {
+        return;
+      }
+
+      if (failed === 0 && succeeded > 0) {
         setStatus("done");
+        return;
+      }
+
+      if (failed > 0) {
+        const remainingCount = Math.max(0, items.length - succeeded);
+        setStatus("error");
+        setErrorCode(rateLimited ? "RATE_LIMITED" : "NETWORK_ERROR");
+        setErrorMessage(
+          rateLimited
+            ? `${succeeded} dari ${items.length} file berhasil diunduh sebelum terkena batas permintaan. Tunggu sebentar lalu lanjutkan ${remainingCount} slide sisanya.`
+            : succeeded > 0
+              ? `${succeeded} dari ${items.length} file berhasil diunduh, ${failed} gagal. Coba unduh ulang slide yang belum selesai.`
+              : lastErrorMessage || "Gagal mengunduh file. Coba lagi sebentar."
+        );
       }
     },
     [runSingleDownload]

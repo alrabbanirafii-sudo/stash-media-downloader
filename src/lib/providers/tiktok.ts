@@ -2,7 +2,11 @@ import type { DownloadFormat, VideoQuality } from "@/lib/db";
 import { ERROR_MESSAGES, type AppErrorCode } from "@/lib/errors";
 import { isAllowedTikTokHost, parseTikTokUrl } from "@/lib/tiktok";
 import type { MediaSlide, VideoInfo, VideoOption } from "@/types/video";
-import { isAllowedMediaHost } from "./security";
+import {
+  cancelBodyQuietly,
+  isAllowedMediaHost,
+  toDisplayThumbnailUrl,
+} from "./security";
 import type {
   ProviderResolveResult,
   ResolvedDownloadStream,
@@ -16,14 +20,12 @@ const PROVIDER_TIMEOUT_MS = 12_000;
 const UNAVAILABLE_REASON = "Tidak tersedia untuk video ini";
 const TIKTOK_REFERER = "https://www.tiktok.com/";
 
-const MP4_QUALITIES: readonly VideoQuality[] = ["360p", "540p", "720p", "1080p"];
-
 function getProviderUrl(): string {
   const configured = process.env.TIKTOK_PROVIDER_URL?.trim();
   return configured || DEFAULT_PROVIDER_URL;
 }
 
-function getConfiguredProviderHost(): string | null {
+export function getConfiguredTikTokProviderHost(): string | null {
   try {
     return new URL(getProviderUrl()).hostname.toLowerCase();
   } catch {
@@ -82,6 +84,7 @@ export async function resolveTikTokShortLink(
 
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
+      await cancelBodyQuietly(response);
       if (!location) {
         return {
           ok: false,
@@ -102,7 +105,10 @@ export async function resolveTikTokShortLink(
       }
 
       if (
-        (nextUrl.protocol !== "https:" && nextUrl.protocol !== "http:") ||
+        nextUrl.protocol !== "https:" ||
+        nextUrl.port !== "" ||
+        nextUrl.username ||
+        nextUrl.password ||
         !isAllowedTikTokHost(nextUrl.hostname)
       ) {
         return {
@@ -125,6 +131,7 @@ export async function resolveTikTokShortLink(
       continue;
     }
 
+    await cancelBodyQuietly(response);
     if (response.status === 404) {
       return {
         ok: false,
@@ -483,7 +490,7 @@ async function fetchTikWmMetadata(
   }
 
   const data = payload.data;
-  const providerHost = getConfiguredProviderHost();
+  const providerHost = getConfiguredTikTokProviderHost();
   const streamMap = new Map<string, ResolvedStreamEntry>();
 
   const handle = data.author?.unique_id?.trim();
@@ -548,10 +555,12 @@ async function fetchTikWmMetadata(
       });
     }
 
-    const coverUrl =
+    const rawCoverUrl =
       absolutizeProviderMediaUrl(data.cover) ??
-      absolutizeProviderMediaUrl(data.origin_cover) ??
-      safeImages[0];
+      absolutizeProviderMediaUrl(data.origin_cover);
+    const coverUrl = rawCoverUrl
+      ? toDisplayThumbnailUrl(rawCoverUrl, providerHost) || safeImages[0]
+      : safeImages[0];
 
     return {
       ok: true,
@@ -597,43 +606,54 @@ async function fetchTikWmMetadata(
   const hdSize =
     typeof data.hd_size === "number" && data.hd_size > 0 ? data.hd_size : null;
 
-  const options: VideoOption[] = MP4_QUALITIES.map((quality) => {
-    const isHd = quality === "1080p";
-    const chosenUrl = isHd ? safeHdUrl : safePlayUrl ?? safeHdUrl;
-    const available = Boolean(chosenUrl);
-
-    if (available && chosenUrl) {
-      streamMap.set(`mp4-${quality}`, {
-        url: chosenUrl,
-        contentType: "video/mp4",
-        format: "mp4",
-        referer: TIKTOK_REFERER,
-      });
-    }
-
-    let estimatedSizeBytes: number | null = null;
-    if (available) {
-      if (quality === "1080p") {
-        estimatedSizeBytes = hdSize ?? (sdSize ? Math.round(sdSize * 1.45) : null);
-      } else if (quality === "720p") {
-        estimatedSizeBytes = sdSize ?? hdSize;
-      } else if (quality === "540p") {
-        estimatedSizeBytes = sdSize ? Math.round(sdSize * 0.72) : null;
-      } else {
-        estimatedSizeBytes = sdSize ? Math.round(sdSize * 0.48) : null;
-      }
-    }
-
-    return {
-      id: `mp4-${quality}`,
+  const options: VideoOption[] = [];
+  const standardUrl = safePlayUrl ?? safeHdUrl;
+  if (standardUrl) {
+    streamMap.set("mp4-720p", {
+      url: standardUrl,
+      contentType: "video/mp4",
       format: "mp4",
-      quality,
-      label: `MP4 ${quality}`,
-      available,
-      unavailableReason: available ? null : UNAVAILABLE_REASON,
-      estimatedSizeBytes,
-    };
-  });
+      referer: TIKTOK_REFERER,
+    });
+    options.push({
+      id: "mp4-720p",
+      format: "mp4",
+      quality: "720p",
+      label: "MP4 Standar",
+      available: true,
+      unavailableReason: null,
+      estimatedSizeBytes: safePlayUrl ? (sdSize ?? hdSize) : hdSize,
+    });
+  }
+
+  const hasDistinctHd = Boolean(safeHdUrl && safeHdUrl !== safePlayUrl);
+  if (hasDistinctHd && safeHdUrl) {
+    streamMap.set("mp4-1080p", {
+      url: safeHdUrl,
+      contentType: "video/mp4",
+      format: "mp4",
+      referer: TIKTOK_REFERER,
+    });
+    options.push({
+      id: "mp4-1080p",
+      format: "mp4",
+      quality: "1080p",
+      label: "MP4 HD",
+      available: true,
+      unavailableReason: null,
+      estimatedSizeBytes: hdSize,
+    });
+  } else {
+    options.push({
+      id: "mp4-1080p",
+      format: "mp4",
+      quality: "1080p",
+      label: "MP4 HD",
+      available: false,
+      unavailableReason: UNAVAILABLE_REASON,
+      estimatedSizeBytes: null,
+    });
+  }
 
   if (safeMusicUrl) {
     streamMap.set("mp3-audio", {
@@ -656,10 +676,13 @@ async function fetchTikWmMetadata(
       : null,
   });
 
-  const thumbnail =
+  const rawThumbnail =
     absolutizeProviderMediaUrl(data.cover) ??
     absolutizeProviderMediaUrl(data.origin_cover) ??
     "";
+  const thumbnail = rawThumbnail
+    ? toDisplayThumbnailUrl(rawThumbnail, providerHost)
+    : "";
 
   return {
     ok: true,

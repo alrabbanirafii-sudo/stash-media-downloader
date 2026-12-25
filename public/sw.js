@@ -48,16 +48,18 @@ const OFFLINE_HTML = `<!doctype html>
         line-height: 1.5;
         color: #52525B;
       }
-      button {
+      .retry-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         min-height: 44px;
         padding: 0 20px;
         border-radius: 10px;
-        border: none;
         background: #0F6E6E;
         color: #FFFFFF;
         font-size: 14px;
         font-weight: 600;
-        cursor: pointer;
+        text-decoration: none;
       }
     </style>
   </head>
@@ -65,7 +67,7 @@ const OFFLINE_HTML = `<!doctype html>
     <main>
       <h1>Tidak ada koneksi internet</h1>
       <p>Periksa jaringan HP kamu, lalu coba muat ulang halaman ini.</p>
-      <button type="button" onclick="location.reload()">Coba lagi</button>
+      <a class="retry-btn" href="">Coba lagi</a>
     </main>
   </body>
 </html>`;

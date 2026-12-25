@@ -2,7 +2,15 @@ import type { DownloadFormat, DownloadPlatform, VideoQuality } from "@/lib/db";
 import { ERROR_MESSAGES, type AppErrorCode } from "@/lib/errors";
 import { buildFileName } from "@/lib/format";
 import { detectPlatformInput } from "@/lib/platforms";
-import { isAllowedMediaHost, resolvePlatformMediaStream } from "@/lib/providers";
+import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  cancelBodyQuietly,
+  createByteLimitedStream,
+  fetchWithSafeRedirects,
+  getConfiguredTikTokProviderHost,
+  isAllowedMediaHost,
+  resolvePlatformMediaStream,
+} from "@/lib/providers";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -12,8 +20,41 @@ export const maxDuration = 60;
 const VALID_FORMATS = new Set<DownloadFormat>(["mp4", "mp3", "jpg"]);
 const VALID_QUALITIES = new Set<VideoQuality>(["360p", "540p", "720p", "1080p"]);
 const DEFAULT_MAX_DOWNLOAD_MB = 200;
+const CONNECT_TIMEOUT_MS = 20_000;
+const MIN_REAL_MEDIA_BYTES = 128;
 const MOCK_CHUNK_SIZE = 32_768;
 const MOCK_CHUNK_DELAY_MS = 25;
+
+function isAcceptableUpstreamMime(
+  format: DownloadFormat,
+  rawContentType: string
+): boolean {
+  const mime = rawContentType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (!mime) {
+    return true;
+  }
+
+  if (
+    mime.startsWith("text/") ||
+    mime === "application/json" ||
+    mime === "application/xml" ||
+    mime === "image/svg+xml"
+  ) {
+    return false;
+  }
+
+  if (mime === "application/octet-stream" || mime === "binary/octet-stream") {
+    return true;
+  }
+
+  if (format === "mp4") {
+    return mime.startsWith("video/");
+  }
+  if (format === "mp3") {
+    return mime.startsWith("audio/") || mime.startsWith("video/");
+  }
+  return ALLOWED_IMAGE_MIME_TYPES.has(mime);
+}
 
 function getMaxDownloadBytes(): number {
   const configured = Number(process.env.MAX_DOWNLOAD_MB);
@@ -152,13 +193,6 @@ function createMockMediaStream(
   });
 }
 
-function isAbortError(error: unknown, signal: AbortSignal): boolean {
-  if (signal.aborted) return true;
-  if (error instanceof DOMException && error.name === "AbortError") return true;
-  if (error instanceof Error && error.name === "AbortError") return true;
-  return false;
-}
-
 export async function GET(request: Request): Promise<Response> {
   const clientIp = getClientIp(request.headers);
   const rate = checkRateLimit(clientIp);
@@ -266,7 +300,8 @@ export async function GET(request: Request): Promise<Response> {
     return new Response(stream, { status: 200, headers });
   }
 
-  if (!isAllowedMediaHost(resolved.mediaUrl)) {
+  const providerHost = getConfiguredTikTokProviderHost();
+  if (!isAllowedMediaHost(resolved.mediaUrl, providerHost)) {
     return jsonError(
       "PROVIDER_ERROR",
       ERROR_MESSAGES.PROVIDER_ERROR,
@@ -274,21 +309,36 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 
-  let upstream: Response;
-  try {
-    upstream = await fetch(resolved.mediaUrl, {
-      method: "GET",
-      signal: request.signal,
-      cache: "no-store",
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        Referer: resolved.referer,
-      },
-    });
-  } catch (error) {
-    if (isAbortError(error, request.signal)) {
+  const connectController = new AbortController();
+  const onClientAbort = () => connectController.abort();
+  if (request.signal.aborted) {
+    return new Response(null, { status: 499 });
+  }
+  request.signal.addEventListener("abort", onClientAbort, { once: true });
+  const connectTimer = setTimeout(() => {
+    connectController.abort();
+  }, CONNECT_TIMEOUT_MS);
+
+  const fetched = await fetchWithSafeRedirects(resolved.mediaUrl, {
+    validateUrl: (candidate) => isAllowedMediaHost(candidate, providerHost),
+    maxHops: 3,
+    signal: connectController.signal,
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      Referer: resolved.referer,
+    },
+  });
+
+  clearTimeout(connectTimer);
+  request.signal.removeEventListener("abort", onClientAbort);
+
+  if (!fetched.ok) {
+    if (fetched.reason === "aborted" && request.signal.aborted) {
       return new Response(null, { status: 499 });
+    }
+    if (fetched.reason === "disallowed_url") {
+      return jsonError("PROVIDER_ERROR", ERROR_MESSAGES.PROVIDER_ERROR, 502);
     }
     return jsonError(
       "NETWORK_ERROR",
@@ -297,16 +347,30 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 
+  const upstream = fetched.response;
   if (upstream.status === 403) {
+    await cancelBodyQuietly(upstream);
     return jsonError("PRIVATE_VIDEO", ERROR_MESSAGES.PRIVATE_VIDEO, 403);
   }
   if (upstream.status === 404) {
+    await cancelBodyQuietly(upstream);
     return jsonError("VIDEO_NOT_FOUND", ERROR_MESSAGES.VIDEO_NOT_FOUND, 404);
   }
   if (!upstream.ok || !upstream.body) {
+    await cancelBodyQuietly(upstream);
     return jsonError(
       "NETWORK_ERROR",
       "Koneksi ke sumber terputus, coba lagi.",
+      502
+    );
+  }
+
+  const upstreamContentType = upstream.headers.get("content-type") ?? "";
+  if (!isAcceptableUpstreamMime(resolved.format, upstreamContentType)) {
+    await cancelBodyQuietly(upstream);
+    return jsonError(
+      "PROVIDER_ERROR",
+      "Sumber tidak mengirimkan berkas media yang valid. Coba lagi sebentar.",
       502
     );
   }
@@ -318,12 +382,17 @@ export async function GET(request: Request): Promise<Response> {
       ? parsedLength
       : null;
 
+  if (contentLength !== null && contentLength < MIN_REAL_MEDIA_BYTES) {
+    await cancelBodyQuietly(upstream);
+    return jsonError(
+      "PROVIDER_ERROR",
+      "Berkas dari sumber tidak valid atau sedang dibatasi. Coba lagi sebentar.",
+      502
+    );
+  }
+
   if (contentLength !== null && contentLength > getMaxDownloadBytes()) {
-    try {
-      await upstream.body.cancel();
-    } catch {
-      // Abaikan galat saat menutup stream terlalu besar.
-    }
+    await cancelBodyQuietly(upstream);
     return jsonError(
       "PROVIDER_ERROR",
       "Ukuran file melebihi batas maksimal unduhan.",
@@ -337,8 +406,11 @@ export async function GET(request: Request): Promise<Response> {
     contentLength
   );
 
-  return new Response(upstream.body, {
-    status: 200,
-    headers,
-  });
+  return new Response(
+    createByteLimitedStream(upstream.body, getMaxDownloadBytes()),
+    {
+      status: 200,
+      headers,
+    }
+  );
 }

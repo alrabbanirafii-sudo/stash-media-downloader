@@ -13,6 +13,7 @@ export interface RateLimitOptions {
   limit?: number;
   windowMs?: number;
   now?: number;
+  namespace?: string;
 }
 
 const DEFAULT_WINDOW_MS = 60_000;
@@ -51,14 +52,20 @@ function ensureCleanupTimer(): void {
 }
 
 export function getClientIp(requestHeaders: Headers): string {
-  const forwardedFor = requestHeaders.get("x-forwarded-for");
-  if (forwardedFor) {
-    const first = forwardedFor.split(",")[0]?.trim();
+  const vercelForwarded = requestHeaders.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const first = vercelForwarded.split(",")[0]?.trim();
     if (first) return first;
   }
 
   const realIp = requestHeaders.get("x-real-ip")?.trim();
   if (realIp) return realIp;
+
+  const forwardedFor = requestHeaders.get("x-forwarded-for");
+  if (forwardedFor) {
+    const first = forwardedFor.split(",")[0]?.trim();
+    if (first) return first;
+  }
 
   return "unknown";
 }
@@ -70,7 +77,8 @@ export function checkRateLimit(
   const limit = options.limit ?? getDefaultLimit();
   const windowMs = options.windowMs ?? DEFAULT_WINDOW_MS;
   const now = options.now ?? Date.now();
-  const key = ip && ip.trim() ? ip.trim() : "unknown";
+  const rawKey = ip && ip.trim() ? ip.trim() : "unknown";
+  const key = options.namespace ? `${options.namespace}:${rawKey}` : rawKey;
 
   ensureCleanupTimer();
 

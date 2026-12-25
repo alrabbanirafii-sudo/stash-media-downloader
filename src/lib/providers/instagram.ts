@@ -7,7 +7,7 @@ import {
   type InstagramInputKind,
 } from "@/lib/instagram";
 import type { MediaSlide, VideoInfo } from "@/types/video";
-import { isAllowedMediaHost, toDisplayThumbnailUrl } from "./security";
+import { cancelBodyQuietly, isAllowedMediaHost, toDisplayThumbnailUrl } from "./security";
 import type {
   ProviderResolveResult,
   ResolvedDownloadStream,
@@ -286,6 +286,7 @@ async function resolveInstagramShareLink(
 
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
+      await cancelBodyQuietly(response);
       if (!location) {
         break;
       }
@@ -298,7 +299,10 @@ async function resolveInstagramShareLink(
       }
 
       if (
-        (nextUrl.protocol !== "https:" && nextUrl.protocol !== "http:") ||
+        nextUrl.protocol !== "https:" ||
+        nextUrl.port !== "" ||
+        nextUrl.username ||
+        nextUrl.password ||
         !isAllowedInstagramHost(nextUrl.hostname)
       ) {
         return {
@@ -321,6 +325,7 @@ async function resolveInstagramShareLink(
       continue;
     }
 
+    await cancelBodyQuietly(response);
     break;
   }
 
@@ -355,11 +360,51 @@ interface EmbedShortcodeMedia {
   };
 }
 
+interface EmbedParseOutcome {
+  result: ProviderResolveResult | null;
+  missingSingleVideo: boolean;
+}
+
+function unescapeJsonUrl(raw: string): string {
+  return raw
+    .replace(/\\\//g, "/")
+    .replace(/\\u0026/gi, "&")
+    .replace(/\\u0025/gi, "%")
+    .replace(/\\u003d/gi, "=");
+}
+
+function extractVideoUrlFromEmbedHtml(html: string): string | null {
+  const candidates: string[] = [];
+
+  const jsonMatch = html.match(/"video_url"\s*:\s*"(https:[^"]+)"/i);
+  if (jsonMatch?.[1]) {
+    candidates.push(decodeHtmlEntities(unescapeJsonUrl(jsonMatch[1])).trim());
+  }
+
+  const videoTagMatch = html.match(/<video[^>]*\ssrc="([^"]+)"/i);
+  if (videoTagMatch?.[1]) {
+    candidates.push(decodeHtmlEntities(videoTagMatch[1]).trim());
+  }
+
+  const sourceTagMatch = html.match(/<source[^>]*\ssrc="([^"]+)"[^>]*type="video\/mp4"/i);
+  if (sourceTagMatch?.[1]) {
+    candidates.push(decodeHtmlEntities(sourceTagMatch[1]).trim());
+  }
+
+  for (const candidate of candidates) {
+    if (isAllowedMediaHost(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 function buildResultFromEmbedMedia(
   media: EmbedShortcodeMedia,
   shortcode: string,
-  normalizedUrl: string
-): ProviderResolveResult | null {
+  normalizedUrl: string,
+  rawHtml = ""
+): EmbedParseOutcome {
   const streamMap = new Map<string, ResolvedStreamEntry>();
   const slides: MediaSlide[] = [];
 
@@ -374,9 +419,10 @@ function buildResultFromEmbedMedia(
       if (!mediaUrl || !isAllowedMediaHost(mediaUrl)) continue;
       idx += 1;
 
-      const thumbSource = node.display_url && isAllowedMediaHost(node.display_url)
-        ? node.display_url
-        : mediaUrl;
+      const thumbSource =
+        node.display_url && isAllowedMediaHost(node.display_url)
+          ? node.display_url
+          : mediaUrl;
       streamMap.set(`slide-${idx}`, {
         url: mediaUrl,
         contentType: isVideo ? "video/mp4" : "image/jpeg",
@@ -396,13 +442,23 @@ function buildResultFromEmbedMedia(
         estimatedSizeBytes: null,
       });
     }
-  } else if (media.is_video && media.video_url && isAllowedMediaHost(media.video_url)) {
+  } else if (media.is_video) {
+    const fallbackVideoUrl = rawHtml ? extractVideoUrlFromEmbedHtml(rawHtml) : null;
+    const candidateVideoUrl =
+      media.video_url && isAllowedMediaHost(media.video_url)
+        ? media.video_url
+        : fallbackVideoUrl;
+
+    if (!candidateVideoUrl) {
+      return { result: null, missingSingleVideo: true };
+    }
+
     const thumbSource =
       media.display_url && isAllowedMediaHost(media.display_url)
         ? media.display_url
         : "";
     streamMap.set("slide-1", {
-      url: media.video_url,
+      url: candidateVideoUrl,
       contentType: "video/mp4",
       format: "mp4",
       referer: IG_REFERER,
@@ -437,7 +493,7 @@ function buildResultFromEmbedMedia(
   }
 
   if (slides.length === 0) {
-    return null;
+    return { result: null, missingSingleVideo: false };
   }
 
   const caption =
@@ -460,43 +516,46 @@ function buildResultFromEmbedMedia(
     sidecarEdges.some((edge) => edge.node?.is_video && !edge.node?.video_url);
 
   return {
-    ok: true,
-    isMock: false,
-    info: {
-      platform: "instagram",
-      kind,
-      videoCode: shortcode,
-      normalizedUrl,
-      title: caption || `Postingan Instagram ${shortcode}`,
-      creatorName,
-      thumbnail: slides[0].thumbnail,
-      durationSeconds: slides[0].durationSeconds ?? 0,
-      options:
-        slides.length === 1
-          ? [
-              {
-                id: "slide-1",
-                format: slides[0].format,
-                quality: null,
-                label:
-                  slides[0].format === "mp4"
-                    ? "Video MP4 (Kualitas Asli)"
-                    : "Foto JPG (Kualitas Asli)",
-                available: true,
-                unavailableReason: null,
-                estimatedSizeBytes: null,
-              },
-            ]
-          : [],
-      slides,
-      ...(hasVideoMissingInSidecar
-        ? {
-            notice:
-              "Sebagian slide video dari Instagram hanya tersedia sebagai thumbnail jika belum memakai INSTAGRAM_COOKIE di .env.local.",
-          }
-        : {}),
+    missingSingleVideo: false,
+    result: {
+      ok: true,
+      isMock: false,
+      info: {
+        platform: "instagram",
+        kind,
+        videoCode: shortcode,
+        normalizedUrl,
+        title: caption || `Postingan Instagram ${shortcode}`,
+        creatorName,
+        thumbnail: slides[0].thumbnail,
+        durationSeconds: slides[0].durationSeconds ?? 0,
+        options:
+          slides.length === 1
+            ? [
+                {
+                  id: "slide-1",
+                  format: slides[0].format,
+                  quality: null,
+                  label:
+                    slides[0].format === "mp4"
+                      ? "Video MP4 (Kualitas Asli)"
+                      : "Foto JPG (Kualitas Asli)",
+                  available: true,
+                  unavailableReason: null,
+                  estimatedSizeBytes: null,
+                },
+              ]
+            : [],
+        slides,
+        ...(hasVideoMissingInSidecar
+          ? {
+              notice:
+                "Sebagian slide video pada carousel ini hanya tersedia sebagai gambar pratinjau karena pembatasan akses publik Instagram.",
+            }
+          : {}),
+      },
+      streamMap,
     },
-    streamMap,
   };
 }
 
@@ -652,36 +711,52 @@ function decodeHtmlEntities(input: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#(?:x27|39);/gi, "'")
-    .replace(/&#(\d+);/g, (_, num: string) => {
+    .replace(/&#(\d+);/g, (full, num: string) => {
       const code = Number(num);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : _;
+      return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : full;
     })
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+    .replace(/&#x([0-9a-f]+);/gi, (full, hex: string) => {
       const code = parseInt(hex, 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : _;
+      return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : full;
     });
+}
+
+function cleanEmbedCaption(rawCaption: string, cleanHandle: string): string {
+  let caption = rawCaption;
+  if (cleanHandle && caption.toLowerCase().startsWith(cleanHandle.toLowerCase())) {
+    caption = caption.slice(cleanHandle.length).trim();
+  }
+  caption = caption
+    .replace(/\s*View all [\d.,]+[KMkm]?\s+comments\s*$/i, "")
+    .replace(/\s*View 1 comment\s*$/i, "")
+    .replace(/\s*(?:See|View) more on Instagram\s*$/i, "")
+    .trim();
+  return caption;
 }
 
 function buildResultFromEmbedHtml(
   html: string,
   shortcode: string,
-  normalizedUrl: string
-): ProviderResolveResult | null {
+  normalizedUrl: string,
+  inputKind: InstagramInputKind
+): EmbedParseOutcome {
   if (
     /may have been removed/i.test(html) ||
     html.includes("EmbedBroken") ||
     html.includes("BrokenMedia")
   ) {
-    return null;
+    return { result: null, missingSingleVideo: false };
   }
 
   const rawImgSrc =
     html.match(/<img[^>]*class="[^"]*EmbeddedMediaImage[^"]*"[^>]*src="([^"]+)"/i)?.[1] ??
     html.match(/<img[^>]*src="([^"]+)"[^>]*class="[^"]*EmbeddedMediaImage[^"]*"/i)?.[1];
-  if (!rawImgSrc) return null;
-
-  const imgUrl = decodeHtmlEntities(rawImgSrc).trim();
-  if (!isAllowedMediaHost(imgUrl)) return null;
+  const imgUrl = rawImgSrc ? decodeHtmlEntities(rawImgSrc).trim() : "";
+  const safeImgUrl = imgUrl && isAllowedMediaHost(imgUrl) ? imgUrl : "";
 
   const rawUsername =
     html.match(/class="UsernameText"[^>]*>([^<]+)</i)?.[1]?.trim() ?? "";
@@ -690,64 +765,131 @@ function buildResultFromEmbedHtml(
 
   const rawCaptionBlock =
     html.match(/class="Caption"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? "";
-  let caption = decodeHtmlEntities(
+  const decodedCaption = decodeHtmlEntities(
     rawCaptionBlock.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
   );
-  if (cleanHandle && caption.toLowerCase().startsWith(cleanHandle.toLowerCase())) {
-    caption = caption.slice(cleanHandle.length).trim();
+  const caption = cleanEmbedCaption(decodedCaption, cleanHandle);
+
+  const directVideoUrl = extractVideoUrlFromEmbedHtml(html);
+  if (directVideoUrl) {
+    const thumbnail = safeImgUrl ? toDisplayThumbnailUrl(safeImgUrl) : "";
+    const streamMap = new Map<string, ResolvedStreamEntry>();
+    streamMap.set("slide-1", {
+      url: directVideoUrl,
+      contentType: "video/mp4",
+      format: "mp4",
+      referer: IG_REFERER,
+    });
+
+    return {
+      missingSingleVideo: false,
+      result: {
+        ok: true,
+        isMock: false,
+        info: {
+          platform: "instagram",
+          kind: "video",
+          videoCode: shortcode,
+          normalizedUrl,
+          title: caption || `Video Instagram ${shortcode}`,
+          creatorName,
+          thumbnail,
+          durationSeconds: 0,
+          options: [
+            {
+              id: "slide-1",
+              format: "mp4",
+              quality: null,
+              label: "Video MP4 (Kualitas Asli)",
+              available: true,
+              unavailableReason: null,
+              estimatedSizeBytes: null,
+            },
+          ],
+          slides: [
+            {
+              index: 1,
+              type: "video",
+              thumbnail,
+              format: "mp4",
+              label: "Video MP4",
+              estimatedSizeBytes: null,
+            },
+          ],
+        },
+        streamMap,
+      },
+    };
   }
 
-  const thumbnail = toDisplayThumbnailUrl(imgUrl);
+  const looksLikeVideo =
+    inputKind === "reel" ||
+    /EmbeddedMediaVideo|VideoSprite|WatchOnInstagram|"is_video"\s*:\s*true|video_url/i.test(
+      html
+    );
+  if (looksLikeVideo) {
+    return { result: null, missingSingleVideo: true };
+  }
+
+  if (!safeImgUrl) {
+    return { result: null, missingSingleVideo: false };
+  }
+
+  const thumbnail = toDisplayThumbnailUrl(safeImgUrl);
   const streamMap = new Map<string, ResolvedStreamEntry>();
   streamMap.set("slide-1", {
-    url: imgUrl,
+    url: safeImgUrl,
     contentType: "image/jpeg",
     format: "jpg",
     referer: IG_REFERER,
   });
 
   return {
-    ok: true,
-    isMock: false,
-    info: {
-      platform: "instagram",
-      kind: "photo",
-      videoCode: shortcode,
-      normalizedUrl,
-      title: caption || `Foto Instagram ${shortcode}`,
-      creatorName,
-      thumbnail,
-      durationSeconds: 0,
-      options: [
-        {
-          id: "slide-1",
-          format: "jpg",
-          quality: null,
-          label: "Foto JPG (Kualitas Asli)",
-          available: true,
-          unavailableReason: null,
-          estimatedSizeBytes: null,
-        },
-      ],
-      slides: [
-        {
-          index: 1,
-          type: "photo",
-          thumbnail,
-          format: "jpg",
-          label: "Foto JPG",
-          estimatedSizeBytes: null,
-        },
-      ],
+    missingSingleVideo: false,
+    result: {
+      ok: true,
+      isMock: false,
+      info: {
+        platform: "instagram",
+        kind: "photo",
+        videoCode: shortcode,
+        normalizedUrl,
+        title: caption || `Foto Instagram ${shortcode}`,
+        creatorName,
+        thumbnail,
+        durationSeconds: 0,
+        options: [
+          {
+            id: "slide-1",
+            format: "jpg",
+            quality: null,
+            label: "Foto JPG (Kualitas Asli)",
+            available: true,
+            unavailableReason: null,
+            estimatedSizeBytes: null,
+          },
+        ],
+        slides: [
+          {
+            index: 1,
+            type: "photo",
+            thumbnail,
+            format: "jpg",
+            label: "Foto JPG",
+            estimatedSizeBytes: null,
+          },
+        ],
+      },
+      streamMap,
     },
-    streamMap,
   };
 }
 
 async function fetchEmbedPost(
   shortcode: string,
-  normalizedUrl: string
-): Promise<ProviderResolveResult | null> {
+  normalizedUrl: string,
+  inputKind: InstagramInputKind
+): Promise<EmbedParseOutcome> {
   try {
     const response = await fetch(
       `https://www.instagram.com/p/${encodeURIComponent(shortcode)}/embed/captioned/`,
@@ -758,7 +900,10 @@ async function fetchEmbedPost(
         signal: AbortSignal.timeout(TIMEOUT_MS),
       }
     );
-    if (!response.ok) return null;
+    if (!response.ok) {
+      await cancelBodyQuietly(response);
+      return { result: null, missingSingleVideo: false };
+    }
 
     const html = await response.text();
     const initMatch = html.match(/"init",\[\],\[(.*?)\]\],/);
@@ -776,9 +921,12 @@ async function fetchEmbedPost(
             const fromContext = buildResultFromEmbedMedia(
               media,
               shortcode,
-              normalizedUrl
+              normalizedUrl,
+              html
             );
-            if (fromContext) return fromContext;
+            if (fromContext.result || fromContext.missingSingleVideo) {
+              return fromContext;
+            }
           }
         }
       } catch {
@@ -786,9 +934,9 @@ async function fetchEmbedPost(
       }
     }
 
-    return buildResultFromEmbedHtml(html, shortcode, normalizedUrl);
+    return buildResultFromEmbedHtml(html, shortcode, normalizedUrl, inputKind);
   } catch {
-    return null;
+    return { result: null, missingSingleVideo: false };
   }
 }
 
@@ -838,12 +986,14 @@ async function fetchCookiePost(
 
 async function fetchInstagramPostOrReel(
   shortcode: string,
-  normalizedUrl: string
+  normalizedUrl: string,
+  kind: InstagramInputKind
 ): Promise<ProviderResolveResult> {
   const cookie = getInstagramCookie();
 
   // Layer 1: Halaman embed publik (tanpa cookie).
-  const embedResult = await fetchEmbedPost(shortcode, normalizedUrl);
+  const embedOutcome = await fetchEmbedPost(shortcode, normalizedUrl, kind);
+  const embedResult = embedOutcome.result;
   if (embedResult?.ok) {
     // Jika ada slide video yang hilang dan cookie tersedia, coba lengkapi lewat API cookie.
     if (embedResult.info.notice && cookie) {
@@ -855,7 +1005,7 @@ async function fetchInstagramPostOrReel(
     return embedResult;
   }
 
-  // Layer 2: API media dengan cookie lokal jika tersedia.
+  // Layer 2: API media dengan cookie lokal jika tersedia (termasuk untuk Reels/video tunggal).
   if (cookie) {
     const cookieResult = await fetchCookiePost(shortcode, normalizedUrl, cookie);
     if (cookieResult?.ok) {
@@ -863,11 +1013,20 @@ async function fetchInstagramPostOrReel(
     }
   }
 
+  if (embedOutcome.missingSingleVideo) {
+    return {
+      ok: false,
+      code: "VIDEO_UNAVAILABLE",
+      message:
+        "Video atau Reels Instagram ini tidak menyediakan file MP4 untuk akses publik tanpa login.",
+    };
+  }
+
   return {
     ok: false,
     code: "VIDEO_UNAVAILABLE",
     message: cookie
-      ? "Postingan Instagram tidak bisa diakses. Pastikan akun bersifat publik atau bisa dilihat oleh cookie kamu, belum dihapus, dan cookie masih aktif."
+      ? "Postingan Instagram tidak bisa diakses. Pastikan akun bersifat publik atau bisa dilihat oleh akun yang dipakai, belum dihapus, dan sesi masih aktif."
       : "Postingan Instagram tidak bisa diakses tanpa login. Pastikan akun dan postingannya bersifat publik dan link sudah benar.",
   };
 }
@@ -884,6 +1043,7 @@ export async function resolveInstagram(
 
   let targetCode = code;
   let targetUrl = normalizedUrl;
+  let targetKind = kind;
 
   if (isShortLink || kind === "share") {
     const redirected = await resolveInstagramShareLink(normalizedUrl);
@@ -892,9 +1052,10 @@ export async function resolveInstagram(
     }
     targetCode = redirected.code;
     targetUrl = redirected.normalizedUrl;
+    targetKind = redirected.kind;
   }
 
-  return fetchInstagramPostOrReel(targetCode, targetUrl);
+  return fetchInstagramPostOrReel(targetCode, targetUrl, targetKind);
 }
 
 export async function getPublicInstagramInfo(
@@ -923,7 +1084,8 @@ export async function resolveInstagramStream(
   code: string,
   isShortLink: boolean,
   kind: InstagramInputKind,
-  slideIndex?: number | null
+  slideIndex?: number | null,
+  requestedFormat?: DownloadFormat
 ): Promise<ResolvedDownloadStream> {
   const result = await resolveInstagram(
     normalizedUrl,
@@ -946,6 +1108,14 @@ export async function resolveInstagramStream(
       ok: false,
       code: "VIDEO_NOT_FOUND",
       message: `Slide ${targetIndex} tidak ditemukan untuk postingan Instagram ini.`,
+    };
+  }
+
+  if (requestedFormat && requestedFormat !== entry.format) {
+    return {
+      ok: false,
+      code: "INVALID_PARAMS",
+      message: `Format ${requestedFormat.toUpperCase()} tidak tersedia untuk media Instagram ini. Gunakan ${entry.format.toUpperCase()}.`,
     };
   }
 

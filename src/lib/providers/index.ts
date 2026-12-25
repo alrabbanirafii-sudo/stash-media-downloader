@@ -4,17 +4,32 @@ import { detectPlatformInput } from "@/lib/platforms";
 import type { VideoInfo } from "@/types/video";
 import { getPublicInstagramInfo, resolveInstagramStream } from "./instagram";
 import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  cancelBodyQuietly,
+  createByteLimitedStream,
+  fetchWithSafeRedirects,
   getMediaReferer,
+  isAllowedImageProxyHost,
   isAllowedMediaHost,
   isPrivateOrLocalHost,
   needsImageProxy,
   toDisplayThumbnailUrl,
 } from "./security";
-import { getPublicTikTokInfo, resolveTikTokStream } from "./tiktok";
+import {
+  getConfiguredTikTokProviderHost,
+  getPublicTikTokInfo,
+  resolveTikTokStream,
+} from "./tiktok";
 import type { ResolvedDownloadStream } from "./types";
 
 export {
+  ALLOWED_IMAGE_MIME_TYPES,
+  cancelBodyQuietly,
+  createByteLimitedStream,
+  fetchWithSafeRedirects,
+  getConfiguredTikTokProviderHost,
   getMediaReferer,
+  isAllowedImageProxyHost,
   isAllowedMediaHost,
   isPrivateOrLocalHost,
   needsImageProxy,
@@ -68,7 +83,8 @@ export async function resolvePlatformMediaStream(
       detected.videoCode,
       detected.isShortLink,
       detected.igKind,
-      slideIndex
+      slideIndex,
+      format
     );
   }
 

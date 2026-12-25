@@ -96,7 +96,19 @@ export function DownloaderApp() {
 
     const detected = detectPlatformInput(sharedCandidate);
     window.history.replaceState({}, "", "/");
-    if (!detected.ok) return;
+    if (!detected.ok) {
+      let active = true;
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setUrlInput(sharedCandidate.trim());
+        setActiveUrl(null);
+        setVideo(null);
+        setFetchError(detected.message);
+      });
+      return () => {
+        active = false;
+      };
+    }
 
     let active = true;
     Promise.resolve().then(async () => {
@@ -281,6 +293,7 @@ export function DownloaderApp() {
     setFormat(nextFormat);
     if (nextFormat === "mp4" && video) {
       const picked = pickInitialQuality(defaultQuality, video.options);
+      setSelectedQuality(picked.quality);
       setQualityFallbackNotice(picked.notice);
     } else {
       setQualityFallbackNotice(null);

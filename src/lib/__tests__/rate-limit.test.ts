@@ -41,13 +41,47 @@ describe("rate-limit", () => {
     );
   });
 
-  it("mengekstrak IP klien dari x-forwarded-for, x-real-ip, atau fallback unknown", () => {
+  it("mengekstrak IP klien dengan prioritas x-vercel-forwarded-for, x-real-ip, x-forwarded-for, lalu unknown", () => {
+    expect(
+      getClientIp(
+        new Headers({
+          "x-vercel-forwarded-for": "198.51.100.20, 10.0.0.1",
+          "x-real-ip": "198.51.100.7",
+          "x-forwarded-for": "203.0.113.1, 10.0.0.2",
+        })
+      )
+    ).toBe("198.51.100.20");
+    expect(
+      getClientIp(
+        new Headers({
+          "x-real-ip": "198.51.100.7",
+          "x-forwarded-for": "203.0.113.1, 10.0.0.2",
+        })
+      )
+    ).toBe("198.51.100.7");
     expect(
       getClientIp(new Headers({ "x-forwarded-for": "203.0.113.1, 10.0.0.2" }))
     ).toBe("203.0.113.1");
-    expect(getClientIp(new Headers({ "x-real-ip": "198.51.100.7" }))).toBe(
-      "198.51.100.7"
-    );
     expect(getClientIp(new Headers())).toBe("unknown");
+  });
+
+  it("memisahkan hitungan rate limit berdasarkan namespace", () => {
+    const start = 1_700_000_000_000;
+    const downloadLimit = checkRateLimit("203.0.113.99", {
+      limit: 1,
+      now: start,
+    });
+    expect(downloadLimit.allowed).toBe(true);
+    expect(
+      checkRateLimit("203.0.113.99", { limit: 1, now: start }).allowed
+    ).toBe(false);
+
+    const mediaLimit = checkRateLimit("203.0.113.99", {
+      limit: 2,
+      now: start,
+      namespace: "media",
+    });
+    expect(mediaLimit.allowed).toBe(true);
+    expect(mediaLimit.remaining).toBe(1);
   });
 });

@@ -31,6 +31,10 @@ export function QualitySelector({
     }
   }
 
+  const visibleQualities = ORDERED_QUALITIES.filter((q) => byQuality.has(q));
+  const renderedQualities =
+    visibleQualities.length > 0 ? visibleQualities : ORDERED_QUALITIES;
+
   return (
     <fieldset disabled={disabled} className="space-y-1.5">
       <legend className="text-xs font-semibold text-ink-muted">
@@ -41,7 +45,7 @@ export function QualitySelector({
         aria-label="Pilih kualitas video MP4"
         className="grid grid-cols-2 gap-2"
       >
-        {ORDERED_QUALITIES.map((quality) => {
+        {renderedQualities.map((quality) => {
           const option = byQuality.get(quality);
           const available = Boolean(option?.available);
           const isSelected = available && selectedQuality === quality;
@@ -69,7 +73,9 @@ export function QualitySelector({
               }`}
             >
               <div className="flex w-full items-center justify-between gap-1.5">
-                <span className="text-sm font-semibold">{quality}</span>
+                <span className="text-sm font-semibold">
+                  {option?.label ? option.label.replace(/^MP4\s+/i, "") : quality}
+                </span>
                 {sizeLabel && (
                   <span className="font-mono text-xs tabular-nums">
                     {sizeLabel}

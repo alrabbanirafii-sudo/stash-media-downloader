@@ -177,7 +177,7 @@ export function MediaSlideCard({
                 <button
                   type="button"
                   disabled
-                  className="inline-flex min-h-12 flex-1 items-center justify-center rounded-control bg-accent/80 px-4 text-sm font-semibold text-surface"
+                  className="inline-flex min-h-12 flex-1 items-center justify-center rounded-control bg-accent-hover px-4 text-sm font-semibold text-surface"
                 >
                   Mengunduh...
                 </button>
@@ -217,7 +217,7 @@ export function MediaSlideCard({
                 <button
                   type="button"
                   onClick={onResetForNew}
-                  className="font-semibold underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center px-2 font-semibold underline underline-offset-4"
                 >
                   Unduh link lain
                 </button>
@@ -234,7 +234,7 @@ export function MediaSlideCard({
                   <button
                     type="button"
                     disabled
-                    className="inline-flex min-h-12 flex-1 items-center justify-center rounded-control bg-accent/80 px-4 text-sm font-semibold text-surface"
+                    className="inline-flex min-h-12 flex-1 items-center justify-center rounded-control bg-accent-hover px-4 text-sm font-semibold text-surface"
                   >
                     Mengunduh {batchProgress?.current}/{batchProgress?.total}...
                   </button>
@@ -285,7 +285,7 @@ export function MediaSlideCard({
                 <button
                   type="button"
                   onClick={onResetForNew}
-                  className="font-semibold underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center px-2 font-semibold underline underline-offset-4"
                 >
                   Unduh link lain
                 </button>
