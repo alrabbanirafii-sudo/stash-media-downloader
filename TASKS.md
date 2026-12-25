@@ -2,7 +2,7 @@
 
 - Stack: Next.js App Router + Tailwind CSS v4 + Server Actions + IndexedDB (riwayat unduhan lokal di perangkat)
 - Total Task: 12
-- Selesai: 2
+- Selesai: 3
 
 ## Fase 1: Fondasi Proyek & Skema Data
 
@@ -110,7 +110,7 @@ Konteks File Referensi:
 - Acuan Arsitektur & Alur: baca `FLOW.md` (User Flow, Peta Rute, dan ERD).
 ```
 
-### [ ] T-03: Utilitas validasi link TikTok dan format Indonesia
+### [x] T-03: Utilitas validasi link TikTok dan format Indonesia
 
 - **Kompleksitas:** MEDIUM
 - **Rekomendasi Model:** Medium / Balanced Tier (Gemini Neon Medium / Pro, Claude Sonnet, GPT-4.1)
