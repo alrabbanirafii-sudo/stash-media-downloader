@@ -133,28 +133,48 @@ export function formatRelativeDate(
 }
 
 /**
- * Bangun nama file aman berpola tiktok_{kodeVideo}_{kualitas}.{ekstensi}.
- * Untuk format MP3 tanpa kualitas, gunakan label tetap "audio".
- * Jika duplicateIndex >= 2, tambahkan sufiks " (N)" sebelum ekstensi.
+ * Bangun nama file aman lintas platform:
+ * - TikTok tunggal: tiktok_{kodeVideo}_{kualitas}{dup}.{ext}
+ * - Slide (carousel/slideshow/story): {platform}_{kode}_slide{N}{dup}.{ext}
+ * - Instagram tunggal: instagram_{kode}{dup}.{ext} (atau _{kualitas} jika diberikan)
  */
 export function buildFileName(
   videoCode: string,
   quality: string | null,
-  format: "mp4" | "mp3",
-  duplicateIndex?: number
+  format: "mp4" | "mp3" | "jpg",
+  duplicateIndex?: number,
+  platform: "tiktok" | "instagram" = "tiktok",
+  slideIndex?: number | null
 ): string {
   const safeCode =
-    videoCode.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "video";
-  const rawQuality = format === "mp3" ? "audio" : quality || "720p";
-  const safeQuality =
-    rawQuality.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 20) || "audio";
-  const ext = format === "mp3" ? "mp3" : "mp4";
+    videoCode.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "media";
+  const ext = format === "mp3" ? "mp3" : format === "jpg" ? "jpg" : "mp4";
   const suffix =
     typeof duplicateIndex === "number" &&
     Number.isInteger(duplicateIndex) &&
     duplicateIndex >= 2
       ? ` (${duplicateIndex})`
       : "";
+
+  if (
+    typeof slideIndex === "number" &&
+    Number.isInteger(slideIndex) &&
+    slideIndex >= 1
+  ) {
+    return `${platform}_${safeCode}_slide${slideIndex}${suffix}.${ext}`;
+  }
+
+  if (platform === "instagram") {
+    const safeQuality = quality
+      ? `_${quality.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 20)}`
+      : "";
+    return `instagram_${safeCode}${safeQuality}${suffix}.${ext}`;
+  }
+
+  const rawQuality =
+    format === "mp3" ? "audio" : format === "jpg" ? "foto" : quality || "720p";
+  const safeQuality =
+    rawQuality.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 20) || "audio";
 
   return `tiktok_${safeCode}_${safeQuality}${suffix}.${ext}`;
 }

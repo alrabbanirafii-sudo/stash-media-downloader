@@ -1,19 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { parseTikTokUrl } from "@/lib/tiktok";
+import { PLATFORM_CONFIG, type Platform } from "@/lib/app-config";
+import { detectPlatformInput } from "@/lib/platforms";
 import { AlertIcon, ClipboardIcon, CloseIcon } from "./Icons";
 
 interface LinkInputProps {
+  platform: Platform;
   value: string;
   onChange: (value: string) => void;
-  onValidLink: (normalizedUrl: string, rawUrl: string) => void;
+  onValidLink: (
+    normalizedUrl: string,
+    rawUrl: string,
+    detectedPlatform: Platform
+  ) => void;
   onClear: () => void;
   disabled?: boolean;
   externalError?: string | null;
 }
 
 export function LinkInput({
+  platform,
   value,
   onChange,
   onValidLink,
@@ -22,8 +29,16 @@ export function LinkInput({
   externalError = null,
 }: LinkInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [inlineError, setInlineError] = useState<string | null>(null);
-  const [clipboardNotice, setClipboardNotice] = useState<string | null>(null);
+  const [errorState, setErrorState] = useState<{
+    platform: Platform;
+    message: string;
+  } | null>(null);
+  const [clipboardNotice, setClipboardNotice] = useState<{
+    platform: Platform;
+    message: string;
+  } | null>(null);
+
+  const config = PLATFORM_CONFIG[platform];
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -33,19 +48,19 @@ export function LinkInput({
     setClipboardNotice(null);
     const trimmed = rawValue.trim();
     if (!trimmed) {
-      setInlineError(null);
+      setErrorState(null);
       return;
     }
 
-    const parsed = parseTikTokUrl(trimmed);
-    if (!parsed.ok) {
-      setInlineError(parsed.message);
+    const detected = detectPlatformInput(trimmed, platform);
+    if (!detected.ok) {
+      setErrorState({ platform, message: detected.message });
       return;
     }
 
-    setInlineError(null);
+    setErrorState(null);
     if (triggerFetch) {
-      onValidLink(parsed.normalizedUrl, trimmed);
+      onValidLink(detected.normalizedUrl, trimmed, detected.platform);
     }
   }
 
@@ -64,14 +79,14 @@ export function LinkInput({
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = parseTikTokUrl(value);
-    if (!parsed.ok) {
-      setInlineError(parsed.message);
+    const detected = detectPlatformInput(value, platform);
+    if (!detected.ok) {
+      setErrorState({ platform, message: detected.message });
       inputRef.current?.focus();
       return;
     }
-    setInlineError(null);
-    onValidLink(parsed.normalizedUrl, value.trim());
+    setErrorState(null);
+    onValidLink(detected.normalizedUrl, value.trim(), detected.platform);
   }
 
   async function handleClipboardClick() {
@@ -81,9 +96,11 @@ export function LinkInput({
       !navigator.clipboard ||
       typeof navigator.clipboard.readText !== "function"
     ) {
-      setClipboardNotice(
-        "Browser tidak mendukung baca clipboard otomatis. Tempel link secara manual di kolom ini."
-      );
+      setClipboardNotice({
+        platform,
+        message:
+          "Browser tidak mendukung baca clipboard otomatis. Tempel link secara manual di kolom ini.",
+      });
       inputRef.current?.focus();
       return;
     }
@@ -92,41 +109,50 @@ export function LinkInput({
       const text = await navigator.clipboard.readText();
       const trimmed = text.trim();
       if (!trimmed) {
-        setClipboardNotice(
-          "Clipboard belum berisi link TikTok. Salin link dari aplikasi TikTok, lalu coba lagi."
-        );
+        setClipboardNotice({
+          platform,
+          message: config.clipboardEmptyText,
+        });
         inputRef.current?.focus();
         return;
       }
 
       onChange(trimmed);
-      const parsed = parseTikTokUrl(trimmed);
-      if (!parsed.ok) {
-        setInlineError(parsed.message);
+      const detected = detectPlatformInput(trimmed, platform);
+      if (!detected.ok) {
+        setErrorState({ platform, message: detected.message });
         inputRef.current?.focus();
         return;
       }
 
-      setInlineError(null);
-      onValidLink(parsed.normalizedUrl, trimmed);
+      setErrorState(null);
+      onValidLink(detected.normalizedUrl, trimmed, detected.platform);
     } catch {
-      setClipboardNotice(
-        "Browser tidak mengizinkan akses clipboard. Tempel link secara manual di kolom ini."
-      );
+      setClipboardNotice({
+        platform,
+        message:
+          "Browser tidak mengizinkan akses clipboard. Tempel link secara manual di kolom ini.",
+      });
       inputRef.current?.focus();
     }
   }
 
   function handleClearClick() {
-    setInlineError(null);
+    setErrorState(null);
     setClipboardNotice(null);
     onClear();
     inputRef.current?.focus();
   }
 
+  const inlineError =
+    errorState && errorState.platform === platform ? errorState.message : null;
+  const displayedNotice =
+    clipboardNotice && clipboardNotice.platform === platform
+      ? clipboardNotice.message
+      : null;
   const displayedError = inlineError || externalError;
-  const errorId = "tiktok-url-error";
-  const helpId = "tiktok-url-help";
+  const errorId = "media-url-error";
+  const helpId = "media-url-help";
 
   return (
     <form
@@ -135,27 +161,28 @@ export function LinkInput({
       noValidate
     >
       <label
-        htmlFor="tiktok-url"
+        htmlFor="media-url"
         className="block text-sm font-semibold text-ink"
       >
-        Link video TikTok
+        {config.inputLabel}
       </label>
 
       <div className="relative mt-2 flex items-center">
         <input
           ref={inputRef}
-          id="tiktok-url"
+          id="media-url"
           name="url"
-          type="url"
-          inputMode="url"
+          type={platform === "instagram" ? "text" : "url"}
+          inputMode={platform === "instagram" ? "text" : "url"}
           autoComplete="off"
           autoCorrect="off"
+          autoCapitalize="none"
           spellCheck={false}
           disabled={disabled}
           value={value}
           onChange={(e) => handleChange(e.target.value)}
           onPaste={handlePaste}
-          placeholder="Tempel link TikTok di sini"
+          placeholder={config.placeholder}
           aria-invalid={Boolean(displayedError)}
           aria-describedby={`${helpId}${displayedError ? ` ${errorId}` : ""}`}
           className={`min-h-12 w-full rounded-control border bg-surface pl-3.5 text-base text-ink placeholder:text-ink-muted/80 transition-colors ${
@@ -180,9 +207,9 @@ export function LinkInput({
       </div>
 
       <p id={helpId} className="mt-2 text-xs leading-relaxed text-ink-muted">
-        Salin link video dari TikTok, lalu tempel di sini.{" "}
+        {config.helpText}{" "}
         <span className="font-mono text-[11px] text-ink-muted">
-          Contoh: vt.tiktok.com/ZSabc123/
+          {config.exampleText}
         </span>
       </p>
 
@@ -198,13 +225,13 @@ export function LinkInput({
         </div>
       )}
 
-      {clipboardNotice && (
+      {displayedNotice && (
         <p
           role="status"
           aria-live="polite"
           className="mt-2.5 rounded-chip border border-warning-border/40 bg-warning-bg px-3 py-2 text-xs leading-relaxed text-warning"
         >
-          {clipboardNotice}
+          {displayedNotice}
         </p>
       )}
 
@@ -224,7 +251,7 @@ export function LinkInput({
           disabled={disabled || !value.trim()}
           className="inline-flex min-h-11 items-center justify-center rounded-control border border-ink bg-ink px-4 text-sm font-medium text-surface transition-colors hover:bg-ink/90 active:bg-ink/80 disabled:border-border disabled:bg-surface-subtle disabled:text-ink-muted"
         >
-          Cek video
+          {config.submitLabel}
         </button>
       </div>
     </form>

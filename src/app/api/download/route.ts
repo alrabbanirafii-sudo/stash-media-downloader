@@ -1,14 +1,14 @@
-import type { DownloadFormat, VideoQuality } from "@/lib/db";
+import type { DownloadFormat, DownloadPlatform, VideoQuality } from "@/lib/db";
 import { ERROR_MESSAGES, type AppErrorCode } from "@/lib/errors";
 import { buildFileName } from "@/lib/format";
-import { isAllowedMediaHost, resolveMediaStream } from "@/lib/provider";
+import { detectPlatformInput } from "@/lib/platforms";
+import { isAllowedMediaHost, resolvePlatformMediaStream } from "@/lib/providers";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { parseTikTokUrl } from "@/lib/tiktok";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const VALID_FORMATS = new Set<DownloadFormat>(["mp4", "mp3"]);
+const VALID_FORMATS = new Set<DownloadFormat>(["mp4", "mp3", "jpg"]);
 const VALID_QUALITIES = new Set<VideoQuality>(["360p", "540p", "720p", "1080p"]);
 const DEFAULT_MAX_DOWNLOAD_MB = 200;
 const MOCK_CHUNK_SIZE = 32_768;
@@ -48,9 +48,11 @@ function statusFromErrorCode(code: AppErrorCode): number {
       return 400;
     case "PRIVATE_VIDEO":
     case "REGION_RESTRICTED":
+    case "COOKIE_REQUIRED":
       return 403;
     case "VIDEO_NOT_FOUND":
     case "VIDEO_UNAVAILABLE":
+    case "NO_ACTIVE_STORY":
     case "EXPIRED_SHORT_LINK":
       return 404;
     case "RATE_LIMITED":
@@ -86,6 +88,7 @@ function buildDownloadHeaders(
 
 function createMockMediaStream(
   totalBytes: number,
+  format: DownloadFormat,
   signal: AbortSignal
 ): ReadableStream<Uint8Array> {
   let sent = 0;
@@ -116,8 +119,13 @@ function createMockMediaStream(
       const chunk = new Uint8Array(size);
       // Isi byte deterministik agar integritas ukuran & stream mudah diverifikasi.
       if (sent === 0 && size >= 12) {
-        // Header minimal placeholder (hanya untuk mode mock lokal)
-        chunk.set([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32]);
+        if (format === "jpg") {
+          // Header JPEG minimal placeholder (khusus mode mock lokal).
+          chunk.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+        } else {
+          // Header minimal placeholder MP4/audio (khusus mode mock lokal).
+          chunk.set([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32]);
+        }
       } else {
         chunk.fill(sent % 251);
       }
@@ -163,15 +171,19 @@ export async function GET(request: Request): Promise<Response> {
 
   const { searchParams } = new URL(request.url);
   const rawUrl = searchParams.get("url") ?? "";
+  const rawPlatform = (searchParams.get("platform") ?? "tiktok").toLowerCase();
+  const preferredPlatform: DownloadPlatform =
+    rawPlatform === "instagram" ? "instagram" : "tiktok";
   const rawFormat = (searchParams.get("format") ?? "mp4").toLowerCase();
   const rawQuality = searchParams.get("quality");
   const rawDup = searchParams.get("dup");
+  const rawItem = searchParams.get("item");
 
-  const parsedUrl = parseTikTokUrl(rawUrl);
-  if (!parsedUrl.ok) {
+  const detected = detectPlatformInput(rawUrl, preferredPlatform);
+  if (!detected.ok) {
     return jsonError(
       "INVALID_PARAMS",
-      `Parameter tidak valid: ${parsedUrl.message}`,
+      `Parameter tidak valid: ${detected.message}`,
       400
     );
   }
@@ -179,14 +191,14 @@ export async function GET(request: Request): Promise<Response> {
   if (!VALID_FORMATS.has(rawFormat as DownloadFormat)) {
     return jsonError(
       "INVALID_PARAMS",
-      "Parameter format tidak valid. Pilih mp4 atau mp3.",
+      "Parameter format tidak valid. Pilih mp4, mp3, atau jpg.",
       400
     );
   }
   const format = rawFormat as DownloadFormat;
 
   let quality: VideoQuality | null = null;
-  if (format === "mp4") {
+  if (format === "mp4" && detected.platform === "tiktok") {
     const candidate = (rawQuality ?? "720p") as VideoQuality;
     if (!VALID_QUALITIES.has(candidate)) {
       return jsonError(
@@ -198,6 +210,20 @@ export async function GET(request: Request): Promise<Response> {
     quality = candidate;
   }
 
+  let slideIndex: number | null = null;
+  if (rawItem !== null && rawItem.trim() !== "") {
+    const parsedItem = Number(rawItem);
+    if (Number.isInteger(parsedItem) && parsedItem >= 1 && parsedItem <= 50) {
+      slideIndex = parsedItem;
+    } else {
+      return jsonError(
+        "INVALID_PARAMS",
+        "Parameter item tidak valid.",
+        400
+      );
+    }
+  }
+
   let duplicateIndex: number | undefined;
   if (rawDup !== null && rawDup.trim() !== "") {
     const parsedDup = Number(rawDup);
@@ -206,12 +232,12 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
-  const resolved = await resolveMediaStream(
-    parsedUrl.normalizedUrl,
-    parsedUrl.videoCode,
-    parsedUrl.isShortLink,
+  const resolved = await resolvePlatformMediaStream(
+    detected.normalizedUrl,
     format,
-    quality
+    quality,
+    slideIndex,
+    detected.platform
   );
 
   if (!resolved.ok) {
@@ -221,12 +247,18 @@ export async function GET(request: Request): Promise<Response> {
   const fileName = buildFileName(
     resolved.videoCode,
     quality,
-    format,
-    duplicateIndex
+    resolved.format,
+    duplicateIndex,
+    resolved.platform,
+    slideIndex
   );
 
   if (resolved.isMock) {
-    const stream = createMockMediaStream(resolved.mockBytes, request.signal);
+    const stream = createMockMediaStream(
+      resolved.mockBytes,
+      resolved.format,
+      request.signal
+    );
     const headers = buildDownloadHeaders(
       fileName,
       resolved.contentType,
@@ -250,8 +282,9 @@ export async function GET(request: Request): Promise<Response> {
       signal: request.signal,
       cache: "no-store",
       headers: {
-        "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36",
-        Referer: "https://www.tiktok.com/",
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Referer: resolved.referer,
       },
     });
   } catch (error) {

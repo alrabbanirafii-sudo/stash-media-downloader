@@ -5,6 +5,7 @@ import {
   getPreferences,
   setPreferences,
   type DownloadFormat,
+  type DownloadPlatform,
   type Preferences,
   type ThemeMode,
   type VideoQuality,
@@ -45,6 +46,16 @@ export async function saveThemeSafe(theme: ThemeMode): Promise<void> {
     await setPreferences({ theme });
   } catch {
     // Abaikan galat penyimpanan lokal agar perpindahan tema tetap berjalan.
+  }
+}
+
+export async function saveActivePlatformSafe(
+  activePlatform: DownloadPlatform
+): Promise<void> {
+  try {
+    await setPreferences({ activePlatform });
+  } catch {
+    // Abaikan galat penyimpanan lokal agar perpindahan tab tetap berjalan.
   }
 }
 

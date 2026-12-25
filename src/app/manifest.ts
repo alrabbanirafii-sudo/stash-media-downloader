@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
+import { APP_DESCRIPTION, APP_NAME, APP_SHORT_NAME } from "@/lib/app-config";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "TikTok Downloader Tanpa Watermark",
-    short_name: "TikTok DL",
-    description:
-      "Unduh video TikTok tanpa watermark format MP4 atau MP3 tanpa login dan tanpa iklan.",
+    name: APP_NAME,
+    short_name: APP_SHORT_NAME,
+    description: APP_DESCRIPTION,
     start_url: "/",
     display: "standalone",
     background_color: "#F7F6F2",

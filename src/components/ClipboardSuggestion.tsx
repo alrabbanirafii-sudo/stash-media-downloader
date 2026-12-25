@@ -1,21 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { parseTikTokUrl } from "@/lib/tiktok";
+import { PLATFORM_CONFIG, type Platform } from "@/lib/app-config";
+import { detectPlatformInput } from "@/lib/platforms";
 import { ClipboardIcon, CloseIcon } from "./Icons";
 
 interface ClipboardSuggestionProps {
+  activePlatform: Platform;
   currentInput: string;
-  onAccept: (normalizedUrl: string, rawUrl: string) => void;
+  onAccept: (
+    normalizedUrl: string,
+    rawUrl: string,
+    detectedPlatform: Platform
+  ) => void;
 }
 
 export function ClipboardSuggestion({
+  activePlatform,
   currentInput,
   onAccept,
 }: ClipboardSuggestionProps) {
   const [suggested, setSuggested] = useState<{
     raw: string;
     normalized: string;
+    platform: Platform;
   } | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
@@ -50,9 +58,15 @@ export function ClipboardSuggestion({
       try {
         const text = (await navigator.clipboard.readText()).trim();
         if (!active || !text) return;
-        const parsed = parseTikTokUrl(text);
-        if (!parsed.ok) return;
-        setSuggested({ raw: text, normalized: parsed.normalizedUrl });
+        const detected = detectPlatformInput(text, activePlatform);
+        if (!detected.ok) return;
+        // Hanya sarankan otomatis untuk URL penuh, bukan @username polos dari clipboard.
+        if (!/https?:\/\//i.test(text)) return;
+        setSuggested({
+          raw: text,
+          normalized: detected.normalizedUrl,
+          platform: detected.platform,
+        });
       } catch {
         // Diamkan bila browser menolak akses atau clipboard tidak tersedia.
       }
@@ -62,7 +76,7 @@ export function ClipboardSuggestion({
     return () => {
       active = false;
     };
-  }, []);
+  }, [activePlatform]);
 
   if (
     dismissed ||
@@ -81,7 +95,7 @@ export function ClipboardSuggestion({
     >
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold text-accent-hover">
-          Tempel link yang disalin?
+          Tempel link {PLATFORM_CONFIG[suggested.platform].label} yang disalin?
         </p>
         <p className="mt-0.5 truncate font-mono text-[11px] text-accent-hover/90">
           {suggested.normalized}
@@ -93,7 +107,7 @@ export function ClipboardSuggestion({
           type="button"
           onClick={() => {
             setDismissed(true);
-            onAccept(suggested.normalized, suggested.raw);
+            onAccept(suggested.normalized, suggested.raw, suggested.platform);
           }}
           className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-control bg-accent px-3.5 text-xs font-semibold text-surface transition-colors hover:bg-accent-hover active:bg-accent-active sm:flex-initial"
         >

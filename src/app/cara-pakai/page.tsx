@@ -2,64 +2,60 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { APP_NAME } from "@/lib/app-config";
 
 export const metadata: Metadata = {
-  title: "Cara Pakai | TikTok Downloader Tanpa Watermark",
+  title: `Cara Pakai | ${APP_NAME}`,
   description:
-    "Panduan 3 langkah mengunduh video TikTok tanpa watermark dan pertanyaan umum.",
+    "Panduan singkat mengunduh video, foto, carousel, dan story dari TikTok maupun Instagram.",
 };
 
 const STEPS = [
   {
     number: "01",
-    title: "Salin link dari TikTok",
+    title: "Pilih tab platform",
     detail:
-      "Buka video publik di aplikasi atau situs TikTok, ketuk tombol Bagikan, lalu pilih Salin Tautan.",
+      "Pilih tab TikTok atau Instagram di bagian atas. Kalau sedang di tab TikTok lalu menempel link Instagram, tab akan berpindah otomatis.",
   },
   {
     number: "02",
-    title: "Tempel link dan pilih kualitas",
+    title: "Tempel link atau @username",
     detail:
-      "Kembali ke halaman utama, tekan Tempel dari Clipboard atau tempel manual di kolom link. Setelah pratinjau muncul, pilih MP4 (360p sampai 1080p sesuai sumber) atau MP3.",
+      "Untuk TikTok, tempel link video, foto slideshow, atau story publik. Untuk Instagram, tempel link post, Reels, carousel, link story, atau ketik @username untuk melihat story aktif.",
   },
   {
     number: "03",
-    title: "Unduh tanpa watermark",
+    title: "Unduh satuan atau semua slide",
     detail:
-      "Tekan Unduh dan tunggu progres selesai. File akan tersimpan di folder Unduhan dengan nama tiktok_{kodeVideo}_{kualitas}.mp4.",
+      "Untuk video TikTok, pilih MP4 (360p sampai 1080p) atau MP3. Untuk carousel atau foto slideshow, tekan Unduh pada slide tertentu atau tekan Unduh Semua untuk menyimpan berurutan.",
   },
 ] as const;
 
 const FAQS = [
   {
-    question: "Apakah alat ini gratis dan butuh login?",
+    question: "Apakah link atau file saya disimpan di server?",
     answer:
-      "Gratis dan tanpa akun. Tidak ada iklan pop-up, tidak ada pendaftaran, dan tidak ada pelacak pihak ketiga.",
+      "Tidak. Server hanya meneruskan file sementara langsung ke browser kamu. Riwayat 20 unduhan terbaru per platform disimpan lokal di perangkat kamu sendiri (IndexedDB).",
   },
   {
-    question: "Apakah link atau video saya disimpan di server?",
+    question: "Bagaimana cara mengunduh Instagram Story?",
     answer:
-      "Tidak. Server hanya mengambil info video sementara dan menyalurkan file langsung ke browser kamu. Riwayat 20 unduhan terakhir disimpan hanya di perangkat kamu sendiri (IndexedDB).",
+      "Instagram Story membutuhkan cookie sesi Instagram lokal. Tambahkan variabel INSTAGRAM_COOKIE di file .env.local pada komputer kamu (disarankan memakai akun kedua), lalu restart server. Nilai cookie hanya dibaca di server dan tidak pernah dikirim ke browser.",
   },
   {
-    question: "Kenapa video privat atau yang sudah dihapus gagal diunduh?",
+    question: "Kenapa video TikTok 1080p minta codec HEVC di Windows Media Player?",
     answer:
-      "Video privat membutuhkan login TikTok pemiliknya dan video yang dihapus sudah tidak tersedia di sumber, sehingga alat ini tidak bisa mengaksesnya.",
+      "File 1080p dari TikTok sering memakai format HEVC (H.265) yang codec-nya tidak gratis di Windows Media Player bawaan. Kamu bisa memutarnya gratis memakai VLC Media Player atau Chrome/Edge, atau pilih 720p (H.264) agar langsung jalan di semua perangkat.",
   },
   {
-    question: "Kenapa resolusi 1080p atau 720p kadang tidak aktif?",
+    question: "Kenapa carousel Instagram kadang hanya menampilkan foto?",
     answer:
-      "Daftar kualitas mengikuti file yang benar-benar tersedia dari sumber video asli. Jika sumber hanya menyediakan 540p, opsi yang lebih tinggi dinonaktifkan dengan keterangan jelas.",
+      "Tanpa cookie sesi, halaman embed publik Instagram terkadang hanya menyediakan gambar sampul untuk slide tertentu. Isi INSTAGRAM_COOKIE di .env.local jika ingin mengambil versi penuh semua slide.",
   },
   {
-    question: "Kenapa video 1080p minta codec HEVC di Windows Media Player?",
+    question: "Kenapa akun privat atau postingan terhapus gagal diunduh?",
     answer:
-      "File 1080p dari TikTok sering memakai format HEVC (H.265) yang codec-nya tidak gratis di Windows Media Player bawaan. Kamu bisa memutarnya gratis memakai VLC Media Player atau Chrome/Edge, atau unduh pilihan 720p (H.264) agar langsung jalan di semua perangkat.",
-  },
-  {
-    question: "Apa bedanya format MP4 dan MP3?",
-    answer:
-      "MP4 menyimpan video lengkap tanpa watermark beserta suara. MP3 hanya menyimpan audio saja dari video tersebut.",
+      "Postingan privat membutuhkan izin akun pemiliknya dan postingan yang sudah dihapus tidak lagi tersedia di server sumber.",
   },
 ] as const;
 
@@ -82,8 +78,8 @@ export default function CaraPakaiPage() {
           Cara Pakai
         </h1>
         <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-          Tiga langkah singkat untuk menyimpan video TikTok tanpa watermark di
-          HP atau komputer.
+          Tiga langkah singkat untuk menyimpan video, foto, carousel, dan story
+          dari TikTok atau Instagram.
         </p>
       </header>
 
@@ -137,7 +133,7 @@ export default function CaraPakaiPage() {
             href="/"
             className="inline-flex min-h-12 w-full items-center justify-center rounded-control bg-accent px-5 text-sm font-semibold text-surface transition-colors hover:bg-accent-hover active:bg-accent-active"
           >
-            Mulai unduh video
+            Mulai unduh media
           </Link>
         </div>
       </main>

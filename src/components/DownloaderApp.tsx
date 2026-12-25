@@ -4,20 +4,33 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getVideoInfo } from "@/app/actions";
-import { useDownload } from "@/hooks/useDownload";
+import { useDownload, type StartDownloadParams } from "@/hooks/useDownload";
+import { APP_NAME, PLATFORM_CONFIG, type Platform } from "@/lib/app-config";
 import type { DownloadFormat, DownloadRecord, VideoQuality } from "@/lib/db";
 import {
   loadPreferencesSafe,
   pickInitialQuality,
+  saveActivePlatformSafe,
   savePreferencesSafe,
 } from "@/lib/preferences";
-import type { VideoInfo, VideoOption } from "@/types/video";
+import type { MediaSlide, VideoInfo, VideoOption } from "@/types/video";
 import { ClipboardSuggestion } from "./ClipboardSuggestion";
 import { DownloadButton } from "./DownloadButton";
 import { ErrorMessage } from "./ErrorMessage";
 import { LinkInput } from "./LinkInput";
-import { PreviewCard, PreviewCardSkeleton } from "./PreviewCard";
+import { PlatformTabs } from "./PlatformTabs";
+import { PreviewCardSkeleton } from "./PreviewCardSkeleton";
 import { ThemeToggle } from "./ThemeToggle";
+
+const PreviewCard = dynamic(
+  () => import("./PreviewCard").then((mod) => mod.PreviewCard),
+  { ssr: false, loading: () => <PreviewCardSkeleton /> }
+);
+
+const MediaSlideCard = dynamic(
+  () => import("./MediaSlideCard").then((mod) => mod.MediaSlideCard),
+  { ssr: false, loading: () => <PreviewCardSkeleton /> }
+);
 
 const HistoryList = dynamic(
   () => import("./HistoryList").then((mod) => mod.HistoryList),
@@ -32,6 +45,8 @@ const HistoryList = dynamic(
 );
 
 export function DownloaderApp() {
+  const [activePlatform, setActivePlatform] = useState<Platform>("tiktok");
+  const [switchNotice, setSwitchNotice] = useState<string | null>(null);
   const [urlInput, setUrlInput] = useState("");
   const [activeUrl, setActiveUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -61,9 +76,12 @@ export function DownloaderApp() {
     let active = true;
     void loadPreferencesSafe().then((prefs) => {
       if (!active) return;
-      setFormat(prefs.defaultFormat);
+      setFormat(prefs.defaultFormat === "mp3" ? "mp3" : "mp4");
       setDefaultQuality(prefs.defaultQuality);
       setSelectedQuality(prefs.defaultQuality);
+      if (prefs.activePlatform === "instagram" || prefs.activePlatform === "tiktok") {
+        setActivePlatform(prefs.activePlatform);
+      }
     });
     return () => {
       active = false;
@@ -85,7 +103,7 @@ export function DownloaderApp() {
         );
   }
 
-  async function fetchInfo(normalizedUrl: string) {
+  async function fetchInfo(normalizedUrl: string, targetPlatform: Platform) {
     download.reset();
     setLoading(true);
     setFetchError(null);
@@ -93,7 +111,17 @@ export function DownloaderApp() {
     setActiveUrl(normalizedUrl);
     setQualityFallbackNotice(null);
 
-    const result = await getVideoInfo(normalizedUrl);
+    if (targetPlatform !== activePlatform) {
+      setActivePlatform(targetPlatform);
+      setSwitchNotice(
+        `Otomatis pindah ke tab ${PLATFORM_CONFIG[targetPlatform].label}.`
+      );
+      void saveActivePlatformSafe(targetPlatform);
+    } else {
+      setSwitchNotice(null);
+    }
+
+    const result = await getVideoInfo(normalizedUrl, targetPlatform);
     setLoading(false);
 
     if (!result.ok) {
@@ -105,16 +133,31 @@ export function DownloaderApp() {
     }
 
     setVideo(result.data);
-    const mp3Available = result.data.options.some(
-      (opt) => opt.format === "mp3" && opt.available
-    );
-    if (format === "mp3" && !mp3Available) {
-      setFormat("mp4");
-    }
+    if (result.data.platform === "tiktok" && result.data.slides.length === 0) {
+      const mp3Available = result.data.options.some(
+        (opt) => opt.format === "mp3" && opt.available
+      );
+      if (format === "mp3" && !mp3Available) {
+        setFormat("mp4");
+      }
 
-    const picked = pickInitialQuality(defaultQuality, result.data.options);
-    setSelectedQuality(picked.quality);
-    setQualityFallbackNotice(picked.notice);
+      const picked = pickInitialQuality(defaultQuality, result.data.options);
+      setSelectedQuality(picked.quality);
+      setQualityFallbackNotice(picked.notice);
+    }
+  }
+
+  function handlePlatformChange(nextPlatform: Platform) {
+    if (nextPlatform === activePlatform) return;
+    download.reset();
+    setActivePlatform(nextPlatform);
+    setSwitchNotice(null);
+    setUrlInput("");
+    setActiveUrl(null);
+    setVideo(null);
+    setFetchError(null);
+    setQualityFallbackNotice(null);
+    void saveActivePlatformSafe(nextPlatform);
   }
 
   function handleStartDownload() {
@@ -123,6 +166,8 @@ export function DownloaderApp() {
     if (!option) return;
 
     void download.startDownload({
+      platform: video.platform,
+      mediaKind: video.kind,
       sourceUrl: video.normalizedUrl,
       videoCode: video.videoCode,
       title: video.title,
@@ -134,20 +179,72 @@ export function DownloaderApp() {
     });
   }
 
+  function buildSlideParams(info: VideoInfo, slide: MediaSlide): StartDownloadParams {
+    return {
+      platform: info.platform,
+      mediaKind: info.kind,
+      slideIndex: slide.index,
+      sourceUrl: info.normalizedUrl,
+      videoCode: info.videoCode,
+      title: info.title,
+      creatorName: info.creatorName,
+      thumbnailUrl: slide.thumbnail,
+      format: slide.format,
+      quality: null,
+      estimatedSizeBytes: slide.estimatedSizeBytes,
+    };
+  }
+
+  function handleDownloadSlide(slide: MediaSlide) {
+    if (!video) return;
+    void download.startDownload(buildSlideParams(video, slide));
+  }
+
+  function handleDownloadAllSlides() {
+    if (!video || video.slides.length === 0) return;
+    const batch = video.slides.map((slide) => buildSlideParams(video, slide));
+    void download.startBatchDownload(batch);
+  }
+
+  function handleDownloadSlideAudio() {
+    if (!video) return;
+    const mp3Option = video.options.find(
+      (opt) => opt.format === "mp3" && opt.available
+    );
+    if (!mp3Option) return;
+    void download.startDownload({
+      platform: video.platform,
+      mediaKind: video.kind,
+      sourceUrl: video.normalizedUrl,
+      videoCode: video.videoCode,
+      title: `${video.title} (Audio)`,
+      creatorName: video.creatorName,
+      thumbnailUrl: video.thumbnail,
+      format: "mp3",
+      quality: null,
+      estimatedSizeBytes: mp3Option.estimatedSizeBytes,
+    });
+  }
+
   function handleRedownload(item: DownloadRecord) {
+    const itemPlatform: Platform =
+      item.platform === "instagram" ? "instagram" : "tiktok";
     setLastRedownload(item);
     setUrlInput(item.sourceUrl);
     setActiveUrl(item.sourceUrl);
     setFetchError(null);
 
     void download.startDownload({
+      platform: itemPlatform,
+      mediaKind: item.mediaKind,
+      slideIndex: item.slideIndex ?? null,
       sourceUrl: item.sourceUrl,
       videoCode: item.videoCode,
       title: item.title,
       creatorName: item.creatorName,
       thumbnailUrl: item.thumbnailUrl,
       format: item.format,
-      quality: item.format === "mp3" ? null : item.quality,
+      quality: item.format === "mp4" ? item.quality : null,
       estimatedSizeBytes: item.fileSizeBytes > 0 ? item.fileSizeBytes : null,
     });
   }
@@ -178,6 +275,7 @@ export function DownloaderApp() {
 
   function handleClear() {
     download.reset();
+    setSwitchNotice(null);
     setUrlInput("");
     setActiveUrl(null);
     setVideo(null);
@@ -188,36 +286,57 @@ export function DownloaderApp() {
   const canDownload = Boolean(
     video && findOption(video, format, selectedQuality)
   );
+  const isClassicTikTokVideo = Boolean(
+    video && video.platform === "tiktok" && video.slides.length === 0
+  );
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 py-6">
       <header className="mb-5">
         <div className="flex items-start justify-between gap-3">
           <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-            TikTok Downloader Tanpa Watermark
+            {APP_NAME}
           </h1>
           <ThemeToggle />
         </div>
         <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-          Tempel link video, pilih MP4 atau MP3, lalu unduh langsung. Tanpa
-          login dan tanpa iklan.
+          Unduh video, foto, carousel, dan story dari TikTok atau Instagram.
+          Tanpa iklan dan tanpa pelacak.
         </p>
       </header>
 
       <main className="flex-1 space-y-4">
+        <PlatformTabs
+          activePlatform={activePlatform}
+          onChange={handlePlatformChange}
+          disabled={loading || download.status === "downloading"}
+        />
+
+        {switchNotice && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="rounded-chip border border-accent/40 bg-accent-soft px-3 py-2 text-xs font-medium text-accent-hover"
+          >
+            {switchNotice}
+          </p>
+        )}
+
         <ClipboardSuggestion
+          activePlatform={activePlatform}
           currentInput={urlInput}
-          onAccept={(normalizedUrl, rawUrl) => {
+          onAccept={(normalizedUrl, rawUrl, detectedPlatform) => {
             setUrlInput(rawUrl);
-            void fetchInfo(normalizedUrl);
+            void fetchInfo(normalizedUrl, detectedPlatform);
           }}
         />
 
         <LinkInput
+          platform={activePlatform}
           value={urlInput}
           onChange={setUrlInput}
-          onValidLink={(normalizedUrl) => {
-            void fetchInfo(normalizedUrl);
+          onValidLink={(normalizedUrl, _rawUrl, detectedPlatform) => {
+            void fetchInfo(normalizedUrl, detectedPlatform);
           }}
           onClear={handleClear}
           disabled={loading || download.status === "downloading"}
@@ -228,7 +347,11 @@ export function DownloaderApp() {
         {!loading && fetchError && (
           <ErrorMessage
             message={fetchError}
-            onRetry={activeUrl ? () => void fetchInfo(activeUrl) : undefined}
+            onRetry={
+              activeUrl
+                ? () => void fetchInfo(activeUrl, activePlatform)
+                : undefined
+            }
             retryDisabled={download.cooldownSeconds > 0}
             retryLabel={
               download.cooldownSeconds > 0
@@ -265,7 +388,7 @@ export function DownloaderApp() {
           </div>
         )}
 
-        {!loading && !fetchError && video && (
+        {!loading && !fetchError && video && isClassicTikTokVideo && (
           <PreviewCard
             video={video}
             format={format}
@@ -302,7 +425,25 @@ export function DownloaderApp() {
           </PreviewCard>
         )}
 
+        {!loading && !fetchError && video && !isClassicTikTokVideo && (
+          <MediaSlideCard
+            media={video}
+            status={download.status}
+            activeSlideIndex={download.activeSlideIndex}
+            downloadedSlides={download.downloadedSlides}
+            batchProgress={download.batchProgress}
+            cooldownSeconds={download.cooldownSeconds}
+            errorMessage={download.errorMessage}
+            onDownloadSlide={handleDownloadSlide}
+            onDownloadAll={handleDownloadAllSlides}
+            onDownloadAudio={handleDownloadSlideAudio}
+            onCancel={download.cancel}
+            onResetForNew={handleClear}
+          />
+        )}
+
         <HistoryList
+          platform={activePlatform}
           refreshKey={historyRefreshKey}
           downloading={download.status === "downloading"}
           onRedownload={handleRedownload}
@@ -311,8 +452,8 @@ export function DownloaderApp() {
 
       <footer className="mt-8 flex flex-col gap-3 border-t border-border pt-4 text-xs leading-relaxed text-ink-muted sm:flex-row sm:items-center sm:justify-between">
         <p>
-          Tanpa login, tanpa pelacak, tanpa penyimpanan di server. Unduh hanya
-          untuk keperluan pribadi dan hormati hak cipta pembuat konten.
+          Tanpa pelacak, tanpa penyimpanan media di server. Unduh hanya untuk
+          keperluan pribadi dan hormati hak cipta pembuat konten.
         </p>
         <Link
           href="/cara-pakai"

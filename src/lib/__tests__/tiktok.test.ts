@@ -89,4 +89,24 @@ describe("parseTikTokUrl", () => {
       expect(withOtherUrl.code).toBe("INVALID_URL");
     }
   });
+
+  it("menerima link TikTok photo slideshow dan story publik", () => {
+    const photo = parseTikTokUrl(
+      "https://www.tiktok.com/@dapurbunda/photo/7399999999999999999"
+    );
+    expect(photo.ok).toBe(true);
+    if (photo.ok) {
+      expect(photo.videoCode).toBe("7399999999999999999");
+      expect(photo.contentType).toBe("photo");
+    }
+
+    const story = parseTikTokUrl(
+      "https://www.tiktok.com/@dapurbunda/story/7388888888888888888"
+    );
+    expect(story.ok).toBe(true);
+    if (story.ok) {
+      expect(story.videoCode).toBe("7388888888888888888");
+      expect(story.contentType).toBe("story");
+    }
+  });
 });

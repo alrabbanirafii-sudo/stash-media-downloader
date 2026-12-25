@@ -5,7 +5,9 @@ import {
   addDownload,
   listDownloads,
   type DownloadFormat,
+  type DownloadPlatform,
   type DownloadStatus,
+  type MediaKind,
   type VideoQuality,
 } from "@/lib/db";
 import { ERROR_MESSAGES, type AppErrorCode } from "@/lib/errors";
@@ -19,6 +21,9 @@ export type DownloadUiState =
   | "cancelled";
 
 export interface StartDownloadParams {
+  platform: DownloadPlatform;
+  mediaKind?: MediaKind;
+  slideIndex?: number | null;
   sourceUrl: string;
   videoCode: string;
   title: string;
@@ -33,6 +38,11 @@ export interface UseDownloadOptions {
   onHistoryChange?: () => void;
 }
 
+export interface BatchProgress {
+  current: number;
+  total: number;
+}
+
 export interface UseDownloadReturn {
   status: DownloadUiState;
   receivedBytes: number;
@@ -42,11 +52,17 @@ export interface UseDownloadReturn {
   errorMessage: string | null;
   cooldownSeconds: number;
   activeVideoCode: string | null;
-  startDownload: (params: StartDownloadParams) => Promise<void>;
+  activeSlideIndex: number | null;
+  downloadedSlides: Record<number, boolean>;
+  batchProgress: BatchProgress | null;
+  startDownload: (params: StartDownloadParams) => Promise<boolean>;
+  startBatchDownload: (items: StartDownloadParams[]) => Promise<void>;
   cancel: () => void;
   reset: () => void;
   setRateLimitCooldown: (seconds: number) => void;
 }
+
+const BATCH_DELAY_MS = 350;
 
 function triggerBlobDownload(blob: Blob, fileName: string): void {
   const objectUrl = URL.createObjectURL(blob);
@@ -63,18 +79,21 @@ function triggerBlobDownload(blob: Blob, fileName: string): void {
 }
 
 async function computeDuplicateIndex(
+  platform: DownloadPlatform,
   videoCode: string,
   format: DownloadFormat,
-  quality: VideoQuality | null
+  quality: VideoQuality | null,
+  slideIndex: number | null
 ): Promise<number | undefined> {
   try {
-    const items = await listDownloads();
+    const items = await listDownloads(platform);
     const matches = items.filter(
       (item) =>
         item.status === "selesai" &&
         item.videoCode === videoCode &&
         item.format === format &&
-        item.quality === quality
+        item.quality === quality &&
+        (item.slideIndex ?? null) === slideIndex
     ).length;
     return matches >= 1 ? matches + 1 : undefined;
   } catch {
@@ -90,13 +109,16 @@ async function saveHistorySafe(
 ): Promise<void> {
   try {
     await addDownload({
+      platform: params.platform,
+      mediaKind: params.mediaKind,
+      slideIndex: params.slideIndex ?? null,
       sourceUrl: params.sourceUrl,
       videoCode: params.videoCode,
       title: params.title,
       creatorName: params.creatorName,
       thumbnailUrl: params.thumbnailUrl,
       format: params.format,
-      quality: params.format === "mp3" ? null : params.quality,
+      quality: params.format === "mp4" ? params.quality : null,
       fileSizeBytes,
       status,
     });
@@ -106,10 +128,35 @@ async function saveHistorySafe(
   }
 }
 
+function getMimeType(format: DownloadFormat): string {
+  if (format === "mp3") return "audio/mpeg";
+  if (format === "jpg") return "image/jpeg";
+  return "video/mp4";
+}
+
+function waitMs(ms: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn {
   const { onHistoryChange } = options;
   const abortRef = useRef<AbortController | null>(null);
   const manualCancelRef = useRef(false);
+  const batchAbortRef = useRef<AbortController | null>(null);
 
   const [status, setStatus] = useState<DownloadUiState>("idle");
   const [receivedBytes, setReceivedBytes] = useState(0);
@@ -119,6 +166,9 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [activeVideoCode, setActiveVideoCode] = useState<string | null>(null);
+  const [activeSlideIndex, setActiveSlideIndex] = useState<number | null>(null);
+  const [downloadedSlides, setDownloadedSlides] = useState<Record<number, boolean>>({});
+  const [batchProgress, setBatchProgress] = useState<BatchProgress | null>(null);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
@@ -130,6 +180,7 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
 
   useEffect(() => {
     return () => {
+      batchAbortRef.current?.abort();
       abortRef.current?.abort();
     };
   }, []);
@@ -140,6 +191,8 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
   }, []);
 
   const reset = useCallback(() => {
+    batchAbortRef.current?.abort();
+    batchAbortRef.current = null;
     abortRef.current?.abort();
     abortRef.current = null;
     manualCancelRef.current = false;
@@ -150,35 +203,51 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
     setErrorCode(null);
     setErrorMessage(null);
     setActiveVideoCode(null);
+    setActiveSlideIndex(null);
+    setDownloadedSlides({});
+    setBatchProgress(null);
   }, []);
 
   const cancel = useCallback(() => {
-    if (!abortRef.current) return;
     manualCancelRef.current = true;
-    abortRef.current.abort();
+    batchAbortRef.current?.abort();
+    abortRef.current?.abort();
   }, []);
 
-  const startDownload = useCallback(
-    async (params: StartDownloadParams) => {
+  const runSingleDownload = useCallback(
+    async (
+      params: StartDownloadParams,
+      keepBatchState: boolean
+    ): Promise<boolean> => {
       if (abortRef.current) {
         abortRef.current.abort();
       }
 
       const controller = new AbortController();
       abortRef.current = controller;
-      manualCancelRef.current = false;
+      if (!keepBatchState) {
+        manualCancelRef.current = false;
+      }
 
-      const qualityForFormat = params.format === "mp3" ? null : params.quality;
+      const slideIndex =
+        typeof params.slideIndex === "number" && params.slideIndex >= 1
+          ? params.slideIndex
+          : null;
+      const qualityForFormat = params.format === "mp4" ? params.quality : null;
       const duplicateIndex = await computeDuplicateIndex(
+        params.platform,
         params.videoCode,
         params.format,
-        qualityForFormat
+        qualityForFormat,
+        slideIndex
       );
       const resolvedFileName = buildFileName(
         params.videoCode,
         qualityForFormat,
         params.format,
-        duplicateIndex
+        duplicateIndex,
+        params.platform,
+        slideIndex
       );
 
       setStatus("downloading");
@@ -188,13 +257,18 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
       setErrorCode(null);
       setErrorMessage(null);
       setActiveVideoCode(params.videoCode);
+      setActiveSlideIndex(slideIndex);
 
       const query = new URLSearchParams({
         url: params.sourceUrl,
+        platform: params.platform,
         format: params.format,
       });
       if (qualityForFormat) {
         query.set("quality", qualityForFormat);
+      }
+      if (slideIndex) {
+        query.set("item", String(slideIndex));
       }
       if (duplicateIndex) {
         query.set("dup", String(duplicateIndex));
@@ -253,7 +327,7 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
             params.estimatedSizeBytes ?? 0,
             onHistoryChange
           );
-          return;
+          return false;
         }
 
         if (!response.body) {
@@ -266,7 +340,7 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
             params.estimatedSizeBytes ?? 0,
             onHistoryChange
           );
-          return;
+          return false;
         }
 
         const headerLengthRaw = Number(
@@ -305,7 +379,7 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
           if (manualCancelRef.current || controller.signal.aborted) {
             setStatus("cancelled");
             await saveHistorySafe(params, "dibatalkan", received, onHistoryChange);
-            return;
+            return false;
           }
           setStatus("error");
           setErrorCode("NETWORK_ERROR");
@@ -313,17 +387,21 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
             "Unduhan tidak lengkap karena koneksi terputus. Coba lagi."
           );
           await saveHistorySafe(params, "gagal", received, onHistoryChange);
-          return;
+          return false;
         }
 
-        const mimeType =
-          params.format === "mp3" ? "audio/mpeg" : "video/mp4";
-        const blob = new Blob(chunks as BlobPart[], { type: mimeType });
+        const blob = new Blob(chunks as BlobPart[], {
+          type: getMimeType(params.format),
+        });
         triggerBlobDownload(blob, resolvedFileName);
 
         setTotalBytes(received);
         setStatus("done");
+        if (slideIndex) {
+          setDownloadedSlides((prev) => ({ ...prev, [slideIndex]: true }));
+        }
         await saveHistorySafe(params, "selesai", received, onHistoryChange);
+        return true;
       } catch (error) {
         const wasAbort =
           manualCancelRef.current ||
@@ -334,20 +412,82 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
         if (wasAbort) {
           setStatus("cancelled");
           await saveHistorySafe(params, "dibatalkan", received, onHistoryChange);
-          return;
+          return false;
         }
 
         setStatus("error");
         setErrorCode("NETWORK_ERROR");
         setErrorMessage(ERROR_MESSAGES.NETWORK_ERROR);
         await saveHistorySafe(params, "gagal", received, onHistoryChange);
+        return false;
       } finally {
         if (abortRef.current === controller) {
           abortRef.current = null;
         }
+        if (!keepBatchState) {
+          setActiveSlideIndex(null);
+        }
       }
     },
     [onHistoryChange, setRateLimitCooldown]
+  );
+
+  const startDownload = useCallback(
+    async (params: StartDownloadParams): Promise<boolean> => {
+      batchAbortRef.current?.abort();
+      batchAbortRef.current = null;
+      setBatchProgress(null);
+      return runSingleDownload(params, false);
+    },
+    [runSingleDownload]
+  );
+
+  const startBatchDownload = useCallback(
+    async (items: StartDownloadParams[]): Promise<void> => {
+      if (items.length === 0) return;
+
+      batchAbortRef.current?.abort();
+      const batchController = new AbortController();
+      batchAbortRef.current = batchController;
+      manualCancelRef.current = false;
+
+      setBatchProgress({ current: 0, total: items.length });
+
+      let succeeded = 0;
+      for (let i = 0; i < items.length; i += 1) {
+        if (batchController.signal.aborted || manualCancelRef.current) {
+          setStatus("cancelled");
+          break;
+        }
+
+        setBatchProgress({ current: i + 1, total: items.length });
+        const ok = await runSingleDownload(items[i], true);
+        if (ok) {
+          succeeded += 1;
+        } else if (manualCancelRef.current || batchController.signal.aborted) {
+          setStatus("cancelled");
+          break;
+        }
+
+        if (i < items.length - 1) {
+          const keepGoing = await waitMs(BATCH_DELAY_MS, batchController.signal);
+          if (!keepGoing) {
+            setStatus("cancelled");
+            break;
+          }
+        }
+      }
+
+      if (batchAbortRef.current === batchController) {
+        batchAbortRef.current = null;
+      }
+      setActiveSlideIndex(null);
+      setBatchProgress(null);
+      if (succeeded > 0 && !manualCancelRef.current) {
+        setStatus("done");
+      }
+    },
+    [runSingleDownload]
   );
 
   return {
@@ -359,7 +499,11 @@ export function useDownload(options: UseDownloadOptions = {}): UseDownloadReturn
     errorMessage,
     cooldownSeconds,
     activeVideoCode,
+    activeSlideIndex,
+    downloadedSlides,
+    batchProgress,
     startDownload,
+    startBatchDownload,
     cancel,
     reset,
     setRateLimitCooldown,

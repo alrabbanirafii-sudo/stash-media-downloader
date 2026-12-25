@@ -1,12 +1,17 @@
 "use client";
 
-export type DownloadFormat = "mp4" | "mp3";
+export type DownloadPlatform = "tiktok" | "instagram";
+export type MediaKind = "video" | "photo" | "carousel" | "story";
+export type DownloadFormat = "mp4" | "mp3" | "jpg";
 export type VideoQuality = "360p" | "540p" | "720p" | "1080p";
 export type DownloadStatus = "selesai" | "gagal" | "dibatalkan";
 export type ThemeMode = "light" | "dark";
 
 export interface DownloadRecord {
   id: string;
+  platform?: DownloadPlatform;
+  mediaKind?: MediaKind;
+  slideIndex?: number | null;
   sourceUrl: string;
   videoCode: string;
   title: string;
@@ -25,6 +30,7 @@ export interface Preferences {
   defaultFormat: DownloadFormat;
   defaultQuality: VideoQuality;
   theme?: ThemeMode;
+  activePlatform?: DownloadPlatform;
 }
 
 interface StoredPreferences extends Preferences {
@@ -165,7 +171,14 @@ function awaitTransaction(tx: IDBTransaction, errorMessage: string): Promise<voi
   });
 }
 
-async function trimOldDownloads(db: IDBDatabase): Promise<void> {
+function normalizeRecordPlatform(record: DownloadRecord): DownloadPlatform {
+  return record.platform === "instagram" ? "instagram" : "tiktok";
+}
+
+async function trimOldDownloads(
+  db: IDBDatabase,
+  platform: DownloadPlatform
+): Promise<void> {
   const tx = db.transaction(STORE_DOWNLOADS, "readwrite");
   const store = tx.objectStore(STORE_DOWNLOADS);
   const index = store.index("createdAt");
@@ -180,9 +193,12 @@ async function trimOldDownloads(db: IDBDatabase): Promise<void> {
         resolve();
         return;
       }
-      seen += 1;
-      if (seen > MAX_DOWNLOAD_HISTORY) {
-        cursor.delete();
+      const value = cursor.value as DownloadRecord;
+      if (normalizeRecordPlatform(value) === platform) {
+        seen += 1;
+        if (seen > MAX_DOWNLOAD_HISTORY) {
+          cursor.delete();
+        }
       }
       cursor.continue();
     };
@@ -199,8 +215,11 @@ async function trimOldDownloads(db: IDBDatabase): Promise<void> {
 export async function addDownload(input: AddDownloadInput): Promise<DownloadRecord> {
   const db = await openDb();
   try {
+    const platform: DownloadPlatform =
+      input.platform === "instagram" ? "instagram" : "tiktok";
     const record: DownloadRecord = {
       ...input,
+      platform,
       id: generateId(),
       createdAt: formatIsoPlus07(new Date()),
     };
@@ -210,14 +229,16 @@ export async function addDownload(input: AddDownloadInput): Promise<DownloadReco
     await awaitRequest(store.put(record), "Gagal menyimpan item ke riwayat.");
     await awaitTransaction(tx, "Gagal menyimpan item ke riwayat.");
 
-    await trimOldDownloads(db);
+    await trimOldDownloads(db, platform);
     return record;
   } finally {
     db.close();
   }
 }
 
-export async function listDownloads(): Promise<DownloadRecord[]> {
+export async function listDownloads(
+  platform?: DownloadPlatform
+): Promise<DownloadRecord[]> {
   const db = await openDb();
   try {
     const tx = db.transaction(STORE_DOWNLOADS, "readonly");
@@ -233,7 +254,13 @@ export async function listDownloads(): Promise<DownloadRecord[]> {
           resolve();
           return;
         }
-        items.push(cursor.value as DownloadRecord);
+        const value = cursor.value as DownloadRecord;
+        if (!platform || normalizeRecordPlatform(value) === platform) {
+          items.push({
+            ...value,
+            platform: normalizeRecordPlatform(value),
+          });
+        }
         cursor.continue();
       };
       cursorReq.onerror = () => {
@@ -259,12 +286,40 @@ export async function deleteDownload(id: string): Promise<void> {
   }
 }
 
-export async function clearDownloads(): Promise<void> {
+export async function clearDownloads(
+  platform?: DownloadPlatform
+): Promise<void> {
   const db = await openDb();
   try {
     const tx = db.transaction(STORE_DOWNLOADS, "readwrite");
     const store = tx.objectStore(STORE_DOWNLOADS);
-    await awaitRequest(store.clear(), "Gagal mengosongkan riwayat unduhan.");
+    if (!platform) {
+      await awaitRequest(store.clear(), "Gagal mengosongkan riwayat unduhan.");
+      await awaitTransaction(tx, "Gagal mengosongkan riwayat unduhan.");
+      return;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const cursorReq = store.openCursor();
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (!cursor) {
+          resolve();
+          return;
+        }
+        const value = cursor.value as DownloadRecord;
+        if (normalizeRecordPlatform(value) === platform) {
+          cursor.delete();
+        }
+        cursor.continue();
+      };
+      cursorReq.onerror = () => {
+        reject(
+          mapStorageError(cursorReq.error, "Gagal mengosongkan riwayat unduhan.")
+        );
+      };
+    });
+
     await awaitTransaction(tx, "Gagal mengosongkan riwayat unduhan.");
   } finally {
     db.close();
@@ -297,6 +352,10 @@ export async function getPreferences(): Promise<Preferences> {
       ...(stored.theme === "light" || stored.theme === "dark"
         ? { theme: stored.theme }
         : {}),
+      ...(stored.activePlatform === "tiktok" ||
+      stored.activePlatform === "instagram"
+        ? { activePlatform: stored.activePlatform }
+        : {}),
     };
   } finally {
     db.close();
@@ -315,6 +374,7 @@ export async function setPreferences(
       "Gagal memuat preferensi."
     )) as StoredPreferences | undefined;
 
+    const mergedPlatform = prefs.activePlatform ?? existing?.activePlatform;
     const merged: Preferences = {
       defaultFormat:
         prefs.defaultFormat ??
@@ -330,6 +390,9 @@ export async function setPreferences(
       ...((prefs.theme ?? existing?.theme) === "light" ||
       (prefs.theme ?? existing?.theme) === "dark"
         ? { theme: prefs.theme ?? existing?.theme }
+        : {}),
+      ...(mergedPlatform === "tiktok" || mergedPlatform === "instagram"
+        ? { activePlatform: mergedPlatform }
         : {}),
     };
 

@@ -14,6 +14,7 @@ export type ParseTikTokResult =
       videoCode: string;
       isShortLink: boolean;
       normalizedUrl: string;
+      contentType?: "video" | "photo" | "story";
     }
   | {
       ok: false;
@@ -27,6 +28,8 @@ export function isAllowedTikTokHost(hostname: string): boolean {
 }
 
 const VIDEO_PATH_REGEX = /^\/@[^/]+\/video\/(\d+)(?:\/|$)/i;
+const PHOTO_PATH_REGEX = /^\/@[^/]+\/photo\/(\d+)(?:\/|$)/i;
+const STORY_PATH_REGEX = /^\/@[^/]+\/story\/(\d+)(?:\/|$)/i;
 const SHORT_PATH_REGEX = /^\/([A-Za-z0-9_-]{3,40})(?:\/|$)/;
 const T_SHORT_PATH_REGEX = /^\/t\/([A-Za-z0-9_-]{3,40})(?:\/|$)/;
 const MOBILE_V_PATH_REGEX = /^\/v\/(\d+)\.html$/i;
@@ -125,6 +128,33 @@ export function parseTikTokUrl(input: string): ParseTikTokResult {
       videoCode,
       isShortLink: false,
       normalizedUrl: `https://www.tiktok.com${cleanPath}`,
+      contentType: "video",
+    };
+  }
+
+  const photoMatch = pathname.match(PHOTO_PATH_REGEX);
+  if (photoMatch) {
+    const videoCode = photoMatch[1];
+    const cleanPath = pathname.match(/^(\/@[^/]+\/photo\/\d+)/i)?.[1] ?? pathname;
+    return {
+      ok: true,
+      videoCode,
+      isShortLink: false,
+      normalizedUrl: `https://www.tiktok.com${cleanPath}`,
+      contentType: "photo",
+    };
+  }
+
+  const storyMatch = pathname.match(STORY_PATH_REGEX);
+  if (storyMatch) {
+    const videoCode = storyMatch[1];
+    const cleanPath = pathname.match(/^(\/@[^/]+\/story\/\d+)/i)?.[1] ?? pathname;
+    return {
+      ok: true,
+      videoCode,
+      isShortLink: false,
+      normalizedUrl: `https://www.tiktok.com${cleanPath}`,
+      contentType: "story",
     };
   }
 

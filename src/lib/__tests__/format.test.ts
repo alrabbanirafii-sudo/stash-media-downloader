@@ -56,5 +56,14 @@ describe("format utils", () => {
     expect(buildFileName("bad/code:1", "720p", "mp4")).toBe(
       "tiktok_bad_code_1_720p.mp4"
     );
+    expect(buildFileName("ZSfoto123", null, "jpg", undefined, "tiktok", 2)).toBe(
+      "tiktok_ZSfoto123_slide2.jpg"
+    );
+    expect(buildFileName("CmUv48DLvxd", null, "jpg", undefined, "instagram")).toBe(
+      "instagram_CmUv48DLvxd.jpg"
+    );
+    expect(buildFileName("CmUv48DLvxd", null, "mp4", 2, "instagram", 3)).toBe(
+      "instagram_CmUv48DLvxd_slide3 (2).mp4"
+    );
   });
 });

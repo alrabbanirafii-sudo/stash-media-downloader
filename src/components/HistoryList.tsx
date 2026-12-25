@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { PLATFORM_CONFIG, type Platform } from "@/lib/app-config";
 import {
   clearDownloads,
   deleteDownload,
@@ -22,6 +23,7 @@ import {
 } from "./Icons";
 
 interface HistoryListProps {
+  platform: Platform;
   refreshKey: number;
   downloading?: boolean;
   onRedownload: (item: DownloadRecord) => void;
@@ -90,6 +92,7 @@ function HistoryThumbnail({
 }
 
 export function HistoryList({
+  platform,
   refreshKey,
   downloading = false,
   onRedownload,
@@ -100,10 +103,11 @@ export function HistoryList({
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<PendingDialog>({ kind: "none" });
+  const platformConfig = PLATFORM_CONFIG[platform];
 
   const loadItems = useCallback(async () => {
     try {
-      const records = await listDownloads();
+      const records = await listDownloads(platform);
       setItems(records);
       setError(null);
     } catch (err) {
@@ -115,11 +119,11 @@ export function HistoryList({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [platform]);
 
   useEffect(() => {
     let active = true;
-    listDownloads()
+    listDownloads(platform)
       .then((records) => {
         if (!active) return;
         setItems(records);
@@ -140,7 +144,7 @@ export function HistoryList({
     return () => {
       active = false;
     };
-  }, [refreshKey]);
+  }, [platform, refreshKey]);
 
   async function handleCopyLink(item: DownloadRecord) {
     if (
@@ -174,8 +178,8 @@ export function HistoryList({
         setNotice("Item dihapus dari riwayat.");
         await loadItems();
       } else if (current.kind === "all") {
-        await clearDownloads();
-        setNotice("Riwayat sudah dibersihkan.");
+        await clearDownloads(platform);
+        setNotice(`Riwayat ${platformConfig.label} sudah dibersihkan.`);
         await loadItems();
       }
     } catch (err) {
@@ -192,10 +196,10 @@ export function HistoryList({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="history-heading" className="text-base font-bold text-ink">
-            Riwayat unduhan
+            Riwayat {platformConfig.label}
           </h2>
           <p className="text-xs text-ink-muted">
-            Riwayat hanya tersimpan di perangkat ini (maks. 20 terbaru).
+            Riwayat hanya tersimpan di perangkat ini (maks. 20 terbaru per platform).
           </p>
         </div>
 
@@ -251,7 +255,7 @@ export function HistoryList({
         <div className="rounded-card border border-dashed border-border bg-surface-subtle/40 px-4 py-6 text-center">
           <p className="text-sm font-medium text-ink">Belum ada unduhan</p>
           <p className="mt-1 text-xs text-ink-muted">
-            Video yang kamu unduh akan muncul di sini.
+            {platformConfig.emptyHistoryText}
           </p>
         </div>
       )}
@@ -259,10 +263,17 @@ export function HistoryList({
       {!loading && !error && items.length > 0 && (
         <ul className="space-y-2.5">
           {items.map((item) => {
-            const specLabel =
+            const baseSpec =
               item.format === "mp3"
                 ? "MP3"
-                : `MP4 ${item.quality ?? "720p"}`;
+                : item.format === "jpg"
+                  ? "JPG"
+                  : item.quality
+                    ? `MP4 ${item.quality}`
+                    : "MP4";
+            const specLabel = item.slideIndex
+              ? `${baseSpec} · Slide ${item.slideIndex}`
+              : baseSpec;
             const isRetry = item.status !== "selesai";
 
             return (
@@ -348,12 +359,12 @@ export function HistoryList({
         open={dialog.kind !== "none"}
         title={
           dialog.kind === "all"
-            ? "Hapus seluruh riwayat?"
+            ? `Hapus seluruh riwayat ${platformConfig.label}?`
             : "Hapus dari riwayat?"
         }
         description={
           dialog.kind === "all"
-            ? "Semua catatan unduhan di perangkat ini akan dihapus. File yang sudah tersimpan tidak ikut terhapus."
+            ? `Semua catatan unduhan ${platformConfig.label} di perangkat ini akan dihapus. File yang sudah tersimpan tidak ikut terhapus.`
             : "Catatan unduhan ini akan dihapus dari daftar riwayat. File yang sudah tersimpan tidak ikut terhapus."
         }
         confirmLabel={dialog.kind === "all" ? "Hapus semua" : "Hapus"}

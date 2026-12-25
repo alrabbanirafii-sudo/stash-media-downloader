@@ -1,13 +1,17 @@
 "use server";
 
 import { headers } from "next/headers";
+import type { DownloadPlatform } from "@/lib/db";
 import { ERROR_MESSAGES } from "@/lib/errors";
-import { getPublicVideoInfo } from "@/lib/provider";
+import { detectPlatformInput } from "@/lib/platforms";
+import { getPublicMediaInfo } from "@/lib/providers";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { parseTikTokUrl } from "@/lib/tiktok";
 import type { GetVideoInfoResult } from "@/types/video";
 
-export async function getVideoInfo(url: string): Promise<GetVideoInfoResult> {
+export async function getVideoInfo(
+  url: string,
+  preferredPlatform: DownloadPlatform = "tiktok"
+): Promise<GetVideoInfoResult> {
   try {
     const requestHeaders = await headers();
     const clientIp = getClientIp(requestHeaders);
@@ -21,20 +25,16 @@ export async function getVideoInfo(url: string): Promise<GetVideoInfoResult> {
       };
     }
 
-    const parsed = parseTikTokUrl(url);
-    if (!parsed.ok) {
+    const detected = detectPlatformInput(url, preferredPlatform);
+    if (!detected.ok) {
       return {
         ok: false,
-        code: parsed.code,
-        message: parsed.message,
+        code: detected.code,
+        message: detected.message,
       };
     }
 
-    return await getPublicVideoInfo(
-      parsed.normalizedUrl,
-      parsed.videoCode,
-      parsed.isShortLink
-    );
+    return await getPublicMediaInfo(detected.normalizedUrl, detected.platform);
   } catch {
     return {
       ok: false,
