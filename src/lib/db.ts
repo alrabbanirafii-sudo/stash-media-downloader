@@ -3,6 +3,7 @@
 export type DownloadFormat = "mp4" | "mp3";
 export type VideoQuality = "360p" | "540p" | "720p" | "1080p";
 export type DownloadStatus = "selesai" | "gagal" | "dibatalkan";
+export type ThemeMode = "light" | "dark";
 
 export interface DownloadRecord {
   id: string;
@@ -23,6 +24,7 @@ export type AddDownloadInput = Omit<DownloadRecord, "id" | "createdAt">;
 export interface Preferences {
   defaultFormat: DownloadFormat;
   defaultQuality: VideoQuality;
+  theme?: ThemeMode;
 }
 
 interface StoredPreferences extends Preferences {
@@ -292,25 +294,52 @@ export async function getPreferences(): Promise<Preferences> {
         stored.defaultQuality === "1080p"
           ? stored.defaultQuality
           : DEFAULT_PREFERENCES.defaultQuality,
+      ...(stored.theme === "light" || stored.theme === "dark"
+        ? { theme: stored.theme }
+        : {}),
     };
   } finally {
     db.close();
   }
 }
 
-export async function setPreferences(prefs: Preferences): Promise<Preferences> {
+export async function setPreferences(
+  prefs: Partial<Preferences>
+): Promise<Preferences> {
   const db = await openDb();
   try {
     const tx = db.transaction(STORE_PREFERENCES, "readwrite");
     const store = tx.objectStore(STORE_PREFERENCES);
+    const existing = (await awaitRequest(
+      store.get(PREFERENCES_KEY),
+      "Gagal memuat preferensi."
+    )) as StoredPreferences | undefined;
+
+    const merged: Preferences = {
+      defaultFormat:
+        prefs.defaultFormat ??
+        (existing?.defaultFormat === "mp3" ? "mp3" : DEFAULT_PREFERENCES.defaultFormat),
+      defaultQuality:
+        prefs.defaultQuality ??
+        (existing?.defaultQuality === "360p" ||
+        existing?.defaultQuality === "540p" ||
+        existing?.defaultQuality === "720p" ||
+        existing?.defaultQuality === "1080p"
+          ? existing.defaultQuality
+          : DEFAULT_PREFERENCES.defaultQuality),
+      ...((prefs.theme ?? existing?.theme) === "light" ||
+      (prefs.theme ?? existing?.theme) === "dark"
+        ? { theme: prefs.theme ?? existing?.theme }
+        : {}),
+    };
+
     const payload: StoredPreferences = {
       key: PREFERENCES_KEY,
-      defaultFormat: prefs.defaultFormat,
-      defaultQuality: prefs.defaultQuality,
+      ...merged,
     };
     await awaitRequest(store.put(payload), "Gagal menyimpan preferensi.");
     await awaitTransaction(tx, "Gagal menyimpan preferensi.");
-    return { ...prefs };
+    return merged;
   } finally {
     db.close();
   }

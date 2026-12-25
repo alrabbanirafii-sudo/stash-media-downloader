@@ -6,6 +6,7 @@ import {
   setPreferences,
   type DownloadFormat,
   type Preferences,
+  type ThemeMode,
   type VideoQuality,
 } from "./db";
 import type { VideoOption } from "@/types/video";
@@ -36,6 +37,14 @@ export async function savePreferencesSafe(
     });
   } catch {
     // Abaikan galat penyimpanan lokal agar pilihan UI tetap berjalan.
+  }
+}
+
+export async function saveThemeSafe(theme: ThemeMode): Promise<void> {
+  try {
+    await setPreferences({ theme });
+  } catch {
+    // Abaikan galat penyimpanan lokal agar perpindahan tema tetap berjalan.
   }
 }
 

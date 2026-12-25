@@ -65,7 +65,7 @@ export function ConfirmDialog({
       onClick={handleBackdropClick}
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-desc"
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-card border border-border bg-surface p-0 text-ink shadow-[var(--shadow-preview)] backdrop:bg-ink/45"
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-card border border-border bg-surface p-0 text-ink shadow-[var(--shadow-preview)] backdrop:bg-black/55"
     >
       <div className="p-5">
         <h3 id="confirm-dialog-title" className="text-base font-bold text-ink">

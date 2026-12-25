@@ -17,6 +17,7 @@ import { DownloadButton } from "./DownloadButton";
 import { ErrorMessage } from "./ErrorMessage";
 import { LinkInput } from "./LinkInput";
 import { PreviewCard, PreviewCardSkeleton } from "./PreviewCard";
+import { ThemeToggle } from "./ThemeToggle";
 
 const HistoryList = dynamic(
   () => import("./HistoryList").then((mod) => mod.HistoryList),
@@ -191,9 +192,12 @@ export function DownloaderApp() {
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-3px)] w-full max-w-lg flex-col px-4 py-6">
       <header className="mb-5">
-        <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-          TikTok Downloader Tanpa Watermark
-        </h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
+            TikTok Downloader Tanpa Watermark
+          </h1>
+          <ThemeToggle />
+        </div>
         <p className="mt-1 text-sm leading-relaxed text-ink-muted">
           Tempel link video, pilih MP4 atau MP3, lalu unduh langsung. Tanpa
           login dan tanpa iklan.

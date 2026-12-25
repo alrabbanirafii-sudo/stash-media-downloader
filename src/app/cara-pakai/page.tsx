@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeftIcon } from "@/components/Icons";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
   title: "Cara Pakai | TikTok Downloader Tanpa Watermark",
@@ -61,13 +62,16 @@ export default function CaraPakaiPage() {
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-3px)] w-full max-w-lg flex-col px-4 py-6">
       <header className="mb-6">
-        <Link
-          href="/"
-          className="inline-flex min-h-11 items-center gap-1 rounded-control pr-3 text-sm font-semibold text-accent hover:text-accent-hover"
-        >
-          <ChevronLeftIcon className="h-4 w-4" />
-          <span>Kembali ke Beranda</span>
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center gap-1 rounded-control pr-3 text-sm font-semibold text-accent hover:text-accent-hover"
+          >
+            <ChevronLeftIcon className="h-4 w-4" />
+            <span>Kembali ke Beranda</span>
+          </Link>
+          <ThemeToggle />
+        </div>
 
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink">
           Cara Pakai
