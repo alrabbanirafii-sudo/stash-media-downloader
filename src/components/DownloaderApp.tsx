@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { getVideoInfo } from "@/app/actions";
+import { useDownload } from "@/hooks/useDownload";
 import type { DownloadFormat, VideoQuality } from "@/lib/db";
 import type { VideoInfo, VideoOption } from "@/types/video";
+import { DownloadButton } from "./DownloadButton";
+import { ErrorMessage } from "./ErrorMessage";
 import { LinkInput } from "./LinkInput";
 import { PreviewCard, PreviewCardSkeleton } from "./PreviewCard";
-import { AlertIcon, RefreshIcon } from "./Icons";
 
 const QUALITY_ORDER_DESC: readonly VideoQuality[] = [
   "1080p",
@@ -56,7 +58,10 @@ export function DownloaderApp() {
     string | null
   >(null);
 
+  const download = useDownload();
+
   async function fetchInfo(normalizedUrl: string) {
+    download.reset();
     setLoading(true);
     setFetchError(null);
     setVideo(null);
@@ -68,6 +73,9 @@ export function DownloaderApp() {
 
     if (!result.ok) {
       setFetchError(result.message);
+      if (result.code === "RATE_LIMITED") {
+        download.setRateLimitCooldown(result.retryAfterSeconds ?? 30);
+      }
       return;
     }
 
@@ -87,7 +95,34 @@ export function DownloaderApp() {
     setQualityFallbackNotice(picked.notice);
   }
 
+  function handleStartDownload() {
+    if (!video) return;
+    const option =
+      format === "mp3"
+        ? video.options.find((opt) => opt.format === "mp3" && opt.available)
+        : video.options.find(
+            (opt) =>
+              opt.format === "mp4" &&
+              opt.quality === selectedQuality &&
+              opt.available
+          );
+
+    if (!option) return;
+
+    void download.startDownload({
+      sourceUrl: video.normalizedUrl,
+      videoCode: video.videoCode,
+      title: video.title,
+      creatorName: video.creatorName,
+      thumbnailUrl: video.thumbnail,
+      format,
+      quality: format === "mp3" ? null : selectedQuality,
+      estimatedSizeBytes: option.estimatedSizeBytes,
+    });
+  }
+
   function handleClear() {
+    download.reset();
     setUrlInput("");
     setActiveUrl(null);
     setVideo(null);
@@ -95,14 +130,25 @@ export function DownloaderApp() {
     setQualityFallbackNotice(null);
   }
 
+  const canDownload = Boolean(
+    video &&
+      (format === "mp3"
+        ? video.options.some((opt) => opt.format === "mp3" && opt.available)
+        : selectedQuality &&
+          video.options.some(
+            (opt) =>
+              opt.format === "mp4" &&
+              opt.quality === selectedQuality &&
+              opt.available
+          ))
+  );
+
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-3px)] w-full max-w-lg flex-col px-4 py-6">
       <header className="mb-5">
-        <div className="flex items-baseline justify-between gap-3">
-          <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-            TikTok Downloader Tanpa Watermark
-          </h1>
-        </div>
+        <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
+          TikTok Downloader Tanpa Watermark
+        </h1>
         <p className="mt-1 text-sm leading-relaxed text-ink-muted">
           Tempel link video, pilih MP4 atau MP3, lalu unduh langsung. Tanpa
           login dan tanpa iklan.
@@ -117,36 +163,22 @@ export function DownloaderApp() {
             void fetchInfo(normalizedUrl);
           }}
           onClear={handleClear}
-          disabled={loading}
+          disabled={loading || download.status === "downloading"}
         />
 
         {loading && <PreviewCardSkeleton />}
 
         {!loading && fetchError && (
-          <div
-            role="alert"
-            aria-live="polite"
-            className="rounded-card border border-error-border/60 bg-error-bg p-4"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-error" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium leading-relaxed text-error">
-                  {fetchError}
-                </p>
-                {activeUrl && (
-                  <button
-                    type="button"
-                    onClick={() => void fetchInfo(activeUrl)}
-                    className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-control border border-error-border bg-surface px-3.5 text-sm font-medium text-error transition-colors hover:bg-error-bg"
-                  >
-                    <RefreshIcon className="h-4 w-4" />
-                    <span>Coba lagi</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+          <ErrorMessage
+            message={fetchError}
+            onRetry={activeUrl ? () => void fetchInfo(activeUrl) : undefined}
+            retryDisabled={download.cooldownSeconds > 0}
+            retryLabel={
+              download.cooldownSeconds > 0
+                ? `Tunggu ${download.cooldownSeconds} detik`
+                : "Coba lagi"
+            }
+          />
         )}
 
         {!loading && !fetchError && video && (
@@ -155,15 +187,47 @@ export function DownloaderApp() {
             format={format}
             selectedQuality={selectedQuality}
             qualityFallbackNotice={qualityFallbackNotice}
+            disabled={download.status === "downloading"}
             onFormatChange={(nextFormat) => {
               setFormat(nextFormat);
               setQualityFallbackNotice(null);
+              if (download.status !== "downloading") {
+                download.reset();
+              }
             }}
             onQualityChange={(nextQuality) => {
               setSelectedQuality(nextQuality);
               setQualityFallbackNotice(null);
+              if (download.status !== "downloading") {
+                download.reset();
+              }
             }}
-          />
+          >
+            {download.status === "error" && download.errorMessage && (
+              <ErrorMessage
+                message={download.errorMessage}
+                onRetry={handleStartDownload}
+                retryDisabled={download.cooldownSeconds > 0}
+                retryLabel={
+                  download.cooldownSeconds > 0
+                    ? `Tunggu ${download.cooldownSeconds} detik`
+                    : "Coba lagi"
+                }
+              />
+            )}
+
+            <DownloadButton
+              status={download.status}
+              receivedBytes={download.receivedBytes}
+              totalBytes={download.totalBytes}
+              fileName={download.fileName}
+              cooldownSeconds={download.cooldownSeconds}
+              disabled={!canDownload}
+              onDownload={handleStartDownload}
+              onCancel={download.cancel}
+              onResetForNew={handleClear}
+            />
+          </PreviewCard>
         )}
 
         {!loading && !fetchError && !video && (
@@ -178,7 +242,10 @@ export function DownloaderApp() {
               Mendukung link{" "}
               <span className="font-mono text-[11px]">vt.tiktok.com</span>,{" "}
               <span className="font-mono text-[11px]">vm.tiktok.com</span>, dan{" "}
-              <span className="font-mono text-[11px]">tiktok.com/@akun/video</span>.
+              <span className="font-mono text-[11px]">
+                tiktok.com/@akun/video
+              </span>
+              .
             </p>
           </section>
         )}
