@@ -43,7 +43,6 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${ibmPlexMono.variable}`}
     >
       <body className="min-h-dvh bg-ground text-ink antialiased">
-        <div className="h-[3px] w-full bg-accent" aria-hidden="true" />
         {children}
       </body>
     </html>

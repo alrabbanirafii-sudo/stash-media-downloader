@@ -65,7 +65,7 @@ const FAQS = [
 
 export default function CaraPakaiPage() {
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-3px)] w-full max-w-lg flex-col px-4 py-6">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 py-6">
       <header className="mb-6">
         <div className="flex items-center justify-between gap-3">
           <Link

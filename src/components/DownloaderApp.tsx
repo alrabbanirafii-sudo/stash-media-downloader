@@ -190,7 +190,7 @@ export function DownloaderApp() {
   );
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-3px)] w-full max-w-lg flex-col px-4 py-6">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 py-6">
       <header className="mb-5">
         <div className="flex items-start justify-between gap-3">
           <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
