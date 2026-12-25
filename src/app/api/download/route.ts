@@ -7,6 +7,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const VALID_FORMATS = new Set<DownloadFormat>(["mp4", "mp3", "jpg"]);
 const VALID_QUALITIES = new Set<VideoQuality>(["360p", "540p", "720p", "1080p"]);

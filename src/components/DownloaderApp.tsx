@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getVideoInfo } from "@/app/actions";
 import { useDownload, type StartDownloadParams } from "@/hooks/useDownload";
 import { APP_NAME, type Platform } from "@/lib/app-config";
 import type { DownloadFormat, DownloadRecord, VideoQuality } from "@/lib/db";
+import { detectPlatformInput } from "@/lib/platforms";
 import {
   loadPreferencesSafe,
   pickInitialQuality,
@@ -18,6 +19,7 @@ import { DownloadButton } from "./DownloadButton";
 import { ErrorMessage } from "./ErrorMessage";
 import { LinkInput } from "./LinkInput";
 import { PreviewCardSkeleton } from "./PreviewCardSkeleton";
+import { PwaInstallPrompt } from "./PwaInstallPrompt";
 import { ThemeToggle } from "./ThemeToggle";
 
 const PreviewCard = dynamic(
@@ -62,6 +64,7 @@ export function DownloaderApp() {
   const [lastRedownload, setLastRedownload] = useState<DownloadRecord | null>(
     null
   );
+  const shareHandledRef = useRef(false);
 
   const handleHistoryChange = useCallback(() => {
     setHistoryRefreshKey((prev) => prev + 1);
@@ -77,6 +80,57 @@ export function DownloaderApp() {
       setDefaultQuality(prefs.defaultQuality);
       setSelectedQuality(prefs.defaultQuality);
     });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (shareHandledRef.current || typeof window === "undefined") return;
+    shareHandledRef.current = true;
+
+    const params = new URLSearchParams(window.location.search);
+    const sharedCandidate = params.get("url") || params.get("text") || "";
+    if (!sharedCandidate.trim()) return;
+
+    const detected = detectPlatformInput(sharedCandidate);
+    window.history.replaceState({}, "", "/");
+    if (!detected.ok) return;
+
+    let active = true;
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      setUrlInput(sharedCandidate.trim());
+      setActiveUrl(detected.normalizedUrl);
+      setLastPlatform(detected.platform);
+      setLoading(true);
+      setFetchError(null);
+      setVideo(null);
+      setQualityFallbackNotice(null);
+
+      const [result, prefs] = await Promise.all([
+        getVideoInfo(detected.normalizedUrl, detected.platform),
+        loadPreferencesSafe(),
+      ]);
+      if (!active) return;
+      setLoading(false);
+
+      if (!result.ok) {
+        setFetchError(result.message);
+        return;
+      }
+
+      setVideo(result.data);
+      if (result.data.platform === "tiktok" && result.data.slides.length === 0) {
+        const picked = pickInitialQuality(
+          prefs.defaultQuality,
+          result.data.options
+        );
+        setSelectedQuality(picked.quality);
+        setQualityFallbackNotice(picked.notice);
+      }
+    });
+
     return () => {
       active = false;
     };
@@ -278,6 +332,8 @@ export function DownloaderApp() {
       </header>
 
       <main className="flex-1 space-y-4">
+        <PwaInstallPrompt />
+
         <ClipboardSuggestion
           currentInput={urlInput}
           onAccept={(normalizedUrl, rawUrl, detectedPlatform) => {

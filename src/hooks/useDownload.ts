@@ -75,7 +75,7 @@ function triggerBlobDownload(blob: Blob, fileName: string): void {
   anchor.remove();
   setTimeout(() => {
     URL.revokeObjectURL(objectUrl);
-  }, 1_000);
+  }, 10_000);
 }
 
 async function computeDuplicateIndex(

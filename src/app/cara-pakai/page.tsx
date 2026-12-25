@@ -57,6 +57,11 @@ const FAQS = [
     answer:
       "Postingan privat membutuhkan izin akun pemiliknya dan postingan yang sudah dihapus tidak lagi tersedia di server sumber.",
   },
+  {
+    question: "Bagaimana cara pasang ke HP Android dan di mana file tersimpan?",
+    answer:
+      "Buka situs ini lewat Chrome di HP Android, lalu tekan tombol Pasang yang muncul (atau menu titik tiga Chrome lalu pilih Install App). Setelah terpasang, kamu bisa langsung kirim link dari tombol Bagikan di TikTok atau Instagram ke aplikasi ini. Semua file MP4, MP3, atau JPG otomatis tersimpan di folder Downloads HP kamu.",
+  },
 ] as const;
 
 export default function CaraPakaiPage() {
