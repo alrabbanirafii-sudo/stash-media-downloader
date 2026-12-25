@@ -2,7 +2,7 @@
 
 - Stack: Next.js App Router + Tailwind CSS v4 + Server Actions + IndexedDB (riwayat unduhan lokal di perangkat)
 - Total Task: 12
-- Selesai: 4
+- Selesai: 5
 
 ## Fase 1: Fondasi Proyek & Skema Data
 
@@ -215,7 +215,7 @@ Konteks File Referensi:
 - Acuan Arsitektur & Alur: baca `FLOW.md` (User Flow, Peta Rute, dan ERD).
 ```
 
-### [ ] T-05: Route Handler GET /api/download dengan streaming
+### [x] T-05: Route Handler GET /api/download dengan streaming
 
 - **Kompleksitas:** HIGH
 - **Rekomendasi Model:** High / XHigh Reasoning Tier (Gemini Hydrogen XHigh / Pro High, Claude Opus / Sonnet Thinking, o3 / o4-mini)
