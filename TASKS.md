@@ -2,11 +2,11 @@
 
 - Stack: Next.js App Router + Tailwind CSS v4 + Server Actions + IndexedDB (riwayat unduhan lokal di perangkat)
 - Total Task: 12
-- Selesai: 0
+- Selesai: 1
 
 ## Fase 1: Fondasi Proyek & Skema Data
 
-### [ ] T-01: Inisialisasi Next.js App Router dan Tailwind CSS v4
+### [x] T-01: Inisialisasi Next.js App Router dan Tailwind CSS v4
 
 - **Kompleksitas:** LOW
 - **Rekomendasi Model:** Fast / Flash Tier (Gemini Flash / Flash Lite, Claude Haiku, GPT-4.1 mini)
