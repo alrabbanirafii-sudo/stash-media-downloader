@@ -13,15 +13,15 @@ export const metadata: Metadata = {
 const STEPS = [
   {
     number: "01",
-    title: "Pilih tab platform",
+    title: "Salin link atau siapkan @username",
     detail:
-      "Pilih tab TikTok atau Instagram di bagian atas. Kalau sedang di tab TikTok lalu menempel link Instagram, tab akan berpindah otomatis.",
+      "Salin link video, foto slideshow, atau story publik dari TikTok, atau link post, Reels, carousel, dan story dari Instagram. Untuk melihat semua story aktif Instagram, kamu juga cukup mengetik @username.",
   },
   {
     number: "02",
-    title: "Tempel link atau @username",
+    title: "Tempel di satu kotak pintar",
     detail:
-      "Untuk TikTok, tempel link video, foto slideshow, atau story publik. Untuk Instagram, tempel link post, Reels, carousel, link story, atau ketik @username untuk melihat story aktif.",
+      "Tempel langsung di kolom utama. Aplikasi otomatis mengenali platform dari link yang ditempel tanpa perlu memilih tab secara manual.",
   },
   {
     number: "03",

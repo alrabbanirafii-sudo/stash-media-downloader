@@ -93,23 +93,63 @@ describe("parseInstagramInput", () => {
 });
 
 describe("detectPlatformInput", () => {
-  it("auto-deteksi URL lintas platform tanpa memicu switch dari @username di tab TikTok", () => {
-    const igFromTikTokTab = detectPlatformInput(
-      "https://www.instagram.com/p/CmUv48DLvxd/",
-      "tiktok"
-    );
-    expect(igFromTikTokTab.ok).toBe(true);
-    if (igFromTikTokTab.ok) {
-      expect(igFromTikTokTab.platform).toBe("instagram");
+  it("mendeteksi URL TikTok, Instagram, dan @username secara universal", () => {
+    const tt = detectPlatformInput("https://vt.tiktok.com/ZSabc123/");
+    expect(tt.ok).toBe(true);
+    if (tt.ok) {
+      expect(tt.platform).toBe("tiktok");
     }
 
-    const handleFromTikTokTab = detectPlatformInput("@nasa", "tiktok");
-    expect(handleFromTikTokTab.ok).toBe(false);
+    const ig = detectPlatformInput("https://www.instagram.com/p/CmUv48DLvxd/");
+    expect(ig.ok).toBe(true);
+    if (ig.ok) {
+      expect(ig.platform).toBe("instagram");
+    }
 
-    const handleFromIgTab = detectPlatformInput("@nasa", "instagram");
-    expect(handleFromIgTab.ok).toBe(true);
-    if (handleFromIgTab.ok) {
-      expect(handleFromIgTab.platform).toBe("instagram");
+    const handle = detectPlatformInput("@nasa");
+    expect(handle.ok).toBe(true);
+    if (handle.ok && handle.platform === "instagram") {
+      expect(handle.platform).toBe("instagram");
+      expect(handle.igKind).toBe("stories_all");
+    } else {
+      expect.fail("Expected Instagram stories_all detection");
+    }
+  });
+
+  it("menolak platform belum didukung dan memberi pesan spesifik sesuai jenis input", () => {
+    const empty = detectPlatformInput("   ");
+    expect(empty.ok).toBe(false);
+    if (!empty.ok) {
+      expect(empty.code).toBe("EMPTY_URL");
+    }
+
+    const yt = detectPlatformInput("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(yt.ok).toBe(false);
+    if (!yt.ok) {
+      expect(yt.code).toBe("INVALID_URL");
+      expect(yt.message).toContain("TikTok dan Instagram");
+    }
+
+    const xUrl = detectPlatformInput("https://x.com/nasa/status/123456");
+    expect(xUrl.ok).toBe(false);
+    if (!xUrl.ok) {
+      expect(xUrl.code).toBe("INVALID_URL");
+    }
+
+    const igHighlight = detectPlatformInput(
+      "https://www.instagram.com/stories/highlights/123456/"
+    );
+    expect(igHighlight.ok).toBe(false);
+    if (!igHighlight.ok) {
+      expect(igHighlight.code).toBe("UNRECOGNIZED_PATH");
+      expect(igHighlight.message).toContain("highlight");
+    }
+
+    const ttProfile = detectPlatformInput("https://www.tiktok.com/@dapurbunda");
+    expect(ttProfile.ok).toBe(false);
+    if (!ttProfile.ok) {
+      expect(ttProfile.code).toBe("UNRECOGNIZED_PATH");
+      expect(ttProfile.message).toContain("TikTok");
     }
   });
 });

@@ -6,7 +6,6 @@ import { detectPlatformInput } from "@/lib/platforms";
 import { ClipboardIcon, CloseIcon } from "./Icons";
 
 interface ClipboardSuggestionProps {
-  activePlatform: Platform;
   currentInput: string;
   onAccept: (
     normalizedUrl: string,
@@ -16,7 +15,6 @@ interface ClipboardSuggestionProps {
 }
 
 export function ClipboardSuggestion({
-  activePlatform,
   currentInput,
   onAccept,
 }: ClipboardSuggestionProps) {
@@ -58,10 +56,10 @@ export function ClipboardSuggestion({
       try {
         const text = (await navigator.clipboard.readText()).trim();
         if (!active || !text) return;
-        const detected = detectPlatformInput(text, activePlatform);
-        if (!detected.ok) return;
         // Hanya sarankan otomatis untuk URL penuh, bukan @username polos dari clipboard.
         if (!/https?:\/\//i.test(text)) return;
+        const detected = detectPlatformInput(text);
+        if (!detected.ok) return;
         setSuggested({
           raw: text,
           normalized: detected.normalizedUrl,
@@ -76,7 +74,7 @@ export function ClipboardSuggestion({
     return () => {
       active = false;
     };
-  }, [activePlatform]);
+  }, []);
 
   if (
     dismissed ||

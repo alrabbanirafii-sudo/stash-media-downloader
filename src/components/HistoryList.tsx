@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { PLATFORM_CONFIG, type Platform } from "@/lib/app-config";
+import { PLATFORM_CONFIG, PLATFORM_ORDER, type Platform } from "@/lib/app-config";
 import {
   clearDownloads,
   deleteDownload,
@@ -22,12 +22,18 @@ import {
   VideoIcon,
 } from "./Icons";
 
+type HistoryFilter = "all" | Platform;
+
 interface HistoryListProps {
-  platform: Platform;
   refreshKey: number;
   downloading?: boolean;
   onRedownload: (item: DownloadRecord) => void;
 }
+
+const FILTER_OPTIONS: ReadonlyArray<{ id: HistoryFilter; label: string }> = [
+  { id: "all", label: "Semua" },
+  ...PLATFORM_ORDER.map((id) => ({ id, label: PLATFORM_CONFIG[id].label })),
+];
 
 type PendingDialog =
   | { kind: "none" }
@@ -92,22 +98,25 @@ function HistoryThumbnail({
 }
 
 export function HistoryList({
-  platform,
   refreshKey,
   downloading = false,
   onRedownload,
 }: HistoryListProps) {
+  const [filter, setFilter] = useState<HistoryFilter>("all");
   const [items, setItems] = useState<DownloadRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<PendingDialog>({ kind: "none" });
-  const platformConfig = PLATFORM_CONFIG[platform];
+  const targetPlatform: Platform | undefined =
+    filter === "all" ? undefined : filter;
+  const activeFilterLabel =
+    filter === "all" ? "semua platform" : PLATFORM_CONFIG[filter].label;
 
   const loadItems = useCallback(async () => {
     try {
-      const records = await listDownloads(platform);
+      const records = await listDownloads(targetPlatform);
       setItems(records);
       setError(null);
     } catch (err) {
@@ -119,11 +128,11 @@ export function HistoryList({
     } finally {
       setLoading(false);
     }
-  }, [platform]);
+  }, [targetPlatform]);
 
   useEffect(() => {
     let active = true;
-    listDownloads(platform)
+    listDownloads(targetPlatform)
       .then((records) => {
         if (!active) return;
         setItems(records);
@@ -144,7 +153,7 @@ export function HistoryList({
     return () => {
       active = false;
     };
-  }, [platform, refreshKey]);
+  }, [targetPlatform, refreshKey]);
 
   async function handleCopyLink(item: DownloadRecord) {
     if (
@@ -178,8 +187,12 @@ export function HistoryList({
         setNotice("Item dihapus dari riwayat.");
         await loadItems();
       } else if (current.kind === "all") {
-        await clearDownloads(platform);
-        setNotice(`Riwayat ${platformConfig.label} sudah dibersihkan.`);
+        await clearDownloads(targetPlatform);
+        setNotice(
+          filter === "all"
+            ? "Semua riwayat sudah dibersihkan."
+            : `Riwayat ${PLATFORM_CONFIG[filter].label} sudah dibersihkan.`
+        );
         await loadItems();
       }
     } catch (err) {
@@ -191,15 +204,25 @@ export function HistoryList({
     }
   }
 
+  const emptyText =
+    filter === "all"
+      ? "Video, foto, carousel, atau story yang kamu unduh akan muncul di sini."
+      : PLATFORM_CONFIG[filter].emptyHistoryText;
+
+  const deleteAllLabel =
+    filter === "all"
+      ? "Hapus Semua Riwayat"
+      : `Hapus Riwayat ${PLATFORM_CONFIG[filter].label}`;
+
   return (
     <section aria-labelledby="history-heading" className="space-y-3 pt-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="history-heading" className="text-base font-bold text-ink">
-            Riwayat {platformConfig.label}
+            Riwayat unduhan
           </h2>
           <p className="text-xs text-ink-muted">
-            Riwayat hanya tersimpan di perangkat ini (maks. 20 terbaru per platform).
+            Tersimpan lokal di perangkat ini (maks. 20 terbaru per platform).
           </p>
         </div>
 
@@ -210,9 +233,37 @@ export function HistoryList({
             className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-xs font-medium text-error transition-colors hover:bg-error-bg active:bg-error-bg"
           >
             <TrashIcon className="h-3.5 w-3.5" />
-            <span>Hapus Semua Riwayat</span>
+            <span>{deleteAllLabel}</span>
           </button>
         )}
+      </div>
+
+      <div
+        role="group"
+        aria-label="Filter riwayat berdasarkan platform"
+        className="flex flex-wrap items-center gap-2"
+      >
+        {FILTER_OPTIONS.map((opt) => {
+          const active = filter === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setNotice(null);
+                setFilter(opt.id);
+              }}
+              className={`min-h-11 rounded-control border px-3.5 text-xs font-semibold transition-colors ${
+                active
+                  ? "border-accent bg-accent-soft text-accent-hover"
+                  : "border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink"
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
       </div>
 
       {notice && (
@@ -254,15 +305,15 @@ export function HistoryList({
       {!loading && !error && items.length === 0 && (
         <div className="rounded-card border border-dashed border-border bg-surface-subtle/40 px-4 py-6 text-center">
           <p className="text-sm font-medium text-ink">Belum ada unduhan</p>
-          <p className="mt-1 text-xs text-ink-muted">
-            {platformConfig.emptyHistoryText}
-          </p>
+          <p className="mt-1 text-xs text-ink-muted">{emptyText}</p>
         </div>
       )}
 
       {!loading && !error && items.length > 0 && (
         <ul className="space-y-2.5">
           {items.map((item) => {
+            const itemPlatform: Platform =
+              item.platform === "instagram" ? "instagram" : "tiktok";
             const baseSpec =
               item.format === "mp3"
                 ? "MP3"
@@ -296,6 +347,9 @@ export function HistoryList({
                     </div>
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-muted">
+                      <span className="rounded-chip border border-border bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-ink">
+                        {PLATFORM_CONFIG[itemPlatform].label}
+                      </span>
                       <span className="font-mono font-medium text-ink">
                         {specLabel}
                       </span>
@@ -359,12 +413,14 @@ export function HistoryList({
         open={dialog.kind !== "none"}
         title={
           dialog.kind === "all"
-            ? `Hapus seluruh riwayat ${platformConfig.label}?`
+            ? filter === "all"
+              ? "Hapus seluruh riwayat?"
+              : `Hapus seluruh riwayat ${PLATFORM_CONFIG[filter].label}?`
             : "Hapus dari riwayat?"
         }
         description={
           dialog.kind === "all"
-            ? `Semua catatan unduhan ${platformConfig.label} di perangkat ini akan dihapus. File yang sudah tersimpan tidak ikut terhapus.`
+            ? `Semua catatan unduhan ${activeFilterLabel} di perangkat ini akan dihapus. File yang sudah tersimpan tidak ikut terhapus.`
             : "Catatan unduhan ini akan dihapus dari daftar riwayat. File yang sudah tersimpan tidak ikut terhapus."
         }
         confirmLabel={dialog.kind === "all" ? "Hapus semua" : "Hapus"}

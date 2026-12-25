@@ -5,12 +5,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getVideoInfo } from "@/app/actions";
 import { useDownload, type StartDownloadParams } from "@/hooks/useDownload";
-import { APP_NAME, PLATFORM_CONFIG, type Platform } from "@/lib/app-config";
+import { APP_NAME, type Platform } from "@/lib/app-config";
 import type { DownloadFormat, DownloadRecord, VideoQuality } from "@/lib/db";
 import {
   loadPreferencesSafe,
   pickInitialQuality,
-  saveActivePlatformSafe,
   savePreferencesSafe,
 } from "@/lib/preferences";
 import type { MediaSlide, VideoInfo, VideoOption } from "@/types/video";
@@ -18,7 +17,6 @@ import { ClipboardSuggestion } from "./ClipboardSuggestion";
 import { DownloadButton } from "./DownloadButton";
 import { ErrorMessage } from "./ErrorMessage";
 import { LinkInput } from "./LinkInput";
-import { PlatformTabs } from "./PlatformTabs";
 import { PreviewCardSkeleton } from "./PreviewCardSkeleton";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -45,8 +43,7 @@ const HistoryList = dynamic(
 );
 
 export function DownloaderApp() {
-  const [activePlatform, setActivePlatform] = useState<Platform>("tiktok");
-  const [switchNotice, setSwitchNotice] = useState<string | null>(null);
+  const [lastPlatform, setLastPlatform] = useState<Platform>("tiktok");
   const [urlInput, setUrlInput] = useState("");
   const [activeUrl, setActiveUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -79,9 +76,6 @@ export function DownloaderApp() {
       setFormat(prefs.defaultFormat === "mp3" ? "mp3" : "mp4");
       setDefaultQuality(prefs.defaultQuality);
       setSelectedQuality(prefs.defaultQuality);
-      if (prefs.activePlatform === "instagram" || prefs.activePlatform === "tiktok") {
-        setActivePlatform(prefs.activePlatform);
-      }
     });
     return () => {
       active = false;
@@ -109,17 +103,8 @@ export function DownloaderApp() {
     setFetchError(null);
     setVideo(null);
     setActiveUrl(normalizedUrl);
+    setLastPlatform(targetPlatform);
     setQualityFallbackNotice(null);
-
-    if (targetPlatform !== activePlatform) {
-      setActivePlatform(targetPlatform);
-      setSwitchNotice(
-        `Otomatis pindah ke tab ${PLATFORM_CONFIG[targetPlatform].label}.`
-      );
-      void saveActivePlatformSafe(targetPlatform);
-    } else {
-      setSwitchNotice(null);
-    }
 
     const result = await getVideoInfo(normalizedUrl, targetPlatform);
     setLoading(false);
@@ -145,19 +130,6 @@ export function DownloaderApp() {
       setSelectedQuality(picked.quality);
       setQualityFallbackNotice(picked.notice);
     }
-  }
-
-  function handlePlatformChange(nextPlatform: Platform) {
-    if (nextPlatform === activePlatform) return;
-    download.reset();
-    setActivePlatform(nextPlatform);
-    setSwitchNotice(null);
-    setUrlInput("");
-    setActiveUrl(null);
-    setVideo(null);
-    setFetchError(null);
-    setQualityFallbackNotice(null);
-    void saveActivePlatformSafe(nextPlatform);
   }
 
   function handleStartDownload() {
@@ -230,6 +202,7 @@ export function DownloaderApp() {
     const itemPlatform: Platform =
       item.platform === "instagram" ? "instagram" : "tiktok";
     setLastRedownload(item);
+    setLastPlatform(itemPlatform);
     setUrlInput(item.sourceUrl);
     setActiveUrl(item.sourceUrl);
     setFetchError(null);
@@ -275,7 +248,6 @@ export function DownloaderApp() {
 
   function handleClear() {
     download.reset();
-    setSwitchNotice(null);
     setUrlInput("");
     setActiveUrl(null);
     setVideo(null);
@@ -306,24 +278,7 @@ export function DownloaderApp() {
       </header>
 
       <main className="flex-1 space-y-4">
-        <PlatformTabs
-          activePlatform={activePlatform}
-          onChange={handlePlatformChange}
-          disabled={loading || download.status === "downloading"}
-        />
-
-        {switchNotice && (
-          <p
-            role="status"
-            aria-live="polite"
-            className="rounded-chip border border-accent/40 bg-accent-soft px-3 py-2 text-xs font-medium text-accent-hover"
-          >
-            {switchNotice}
-          </p>
-        )}
-
         <ClipboardSuggestion
-          activePlatform={activePlatform}
           currentInput={urlInput}
           onAccept={(normalizedUrl, rawUrl, detectedPlatform) => {
             setUrlInput(rawUrl);
@@ -332,7 +287,6 @@ export function DownloaderApp() {
         />
 
         <LinkInput
-          platform={activePlatform}
           value={urlInput}
           onChange={setUrlInput}
           onValidLink={(normalizedUrl, _rawUrl, detectedPlatform) => {
@@ -349,7 +303,7 @@ export function DownloaderApp() {
             message={fetchError}
             onRetry={
               activeUrl
-                ? () => void fetchInfo(activeUrl, activePlatform)
+                ? () => void fetchInfo(activeUrl, lastPlatform)
                 : undefined
             }
             retryDisabled={download.cooldownSeconds > 0}
@@ -443,7 +397,6 @@ export function DownloaderApp() {
         )}
 
         <HistoryList
-          platform={activePlatform}
           refreshKey={historyRefreshKey}
           downloading={download.status === "downloading"}
           onRedownload={handleRedownload}

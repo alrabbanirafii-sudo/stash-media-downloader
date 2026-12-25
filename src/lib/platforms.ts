@@ -1,7 +1,11 @@
 import type { Platform } from "./app-config";
 import type { AppErrorCode } from "./errors";
-import { parseInstagramInput, type InstagramInputKind } from "./instagram";
-import { parseTikTokUrl } from "./tiktok";
+import {
+  isAllowedInstagramHost,
+  parseInstagramInput,
+  type InstagramInputKind,
+} from "./instagram";
+import { isAllowedTikTokHost, parseTikTokUrl } from "./tiktok";
 
 export type DetectedPlatformInput =
   | {
@@ -28,39 +32,43 @@ export type DetectedPlatformInput =
       message: string;
     };
 
+function extractCandidateUrls(input: string): URL[] {
+  const results: URL[] = [];
+  const trimmed = input.trim();
+  try {
+    results.push(new URL(trimmed));
+    return results;
+  } catch {
+    const matches = trimmed.match(/https?:\/\/[^\s"'<>]+/gi) ?? [];
+    for (const raw of matches) {
+      const cleaned = raw.replace(/[.,)!?;:]+$/, "");
+      try {
+        results.push(new URL(cleaned));
+      } catch {
+        // Abaikan kandidat URL yang tidak valid.
+      }
+    }
+  }
+  return results;
+}
+
 export function detectPlatformInput(
   input: string,
-  activePlatform: Platform = "tiktok"
+  _preferredPlatform?: Platform
 ): DetectedPlatformInput {
-  const tiktokResult = parseTikTokUrl(input);
-  const instagramResult = parseInstagramInput(input);
+  void _preferredPlatform;
 
-  if (activePlatform === "instagram") {
-    if (instagramResult.ok) {
-      return {
-        ok: true,
-        platform: "instagram",
-        videoCode: instagramResult.code,
-        isShortLink: instagramResult.isShortLink,
-        normalizedUrl: instagramResult.normalizedUrl,
-        igKind: instagramResult.kind,
-        username: instagramResult.username,
-        storyId: instagramResult.storyId,
-      };
-    }
-    if (tiktokResult.ok) {
-      return {
-        ok: true,
-        platform: "tiktok",
-        videoCode: tiktokResult.videoCode,
-        isShortLink: tiktokResult.isShortLink,
-        normalizedUrl: tiktokResult.normalizedUrl,
-        contentType: tiktokResult.contentType,
-      };
-    }
-    return instagramResult;
+  if (typeof input !== "string" || !input.trim()) {
+    return {
+      ok: false,
+      code: "EMPTY_URL",
+      message: "Tempel link TikTok, Instagram, atau ketik @username dulu.",
+    };
   }
 
+  const trimmed = input.trim();
+
+  const tiktokResult = parseTikTokUrl(trimmed);
   if (tiktokResult.ok) {
     return {
       ok: true,
@@ -72,7 +80,8 @@ export function detectPlatformInput(
     };
   }
 
-  if (instagramResult.ok && /^https?:\/\//i.test(input.trim())) {
+  const instagramResult = parseInstagramInput(trimmed);
+  if (instagramResult.ok) {
     return {
       ok: true,
       platform: "instagram",
@@ -85,19 +94,21 @@ export function detectPlatformInput(
     };
   }
 
-  // Izinkan auto-deteksi link Instagram di dalam teks caption (bukan @username polos).
-  if (instagramResult.ok && /https?:\/\/[^\s"'<>]+/i.test(input)) {
-    return {
-      ok: true,
-      platform: "instagram",
-      videoCode: instagramResult.code,
-      isShortLink: instagramResult.isShortLink,
-      normalizedUrl: instagramResult.normalizedUrl,
-      igKind: instagramResult.kind,
-      username: instagramResult.username,
-      storyId: instagramResult.storyId,
-    };
+  const candidates = extractCandidateUrls(trimmed);
+  if (candidates.some((u) => isAllowedTikTokHost(u.hostname))) {
+    return tiktokResult;
+  }
+  if (
+    candidates.some((u) => isAllowedInstagramHost(u.hostname)) ||
+    trimmed.startsWith("@")
+  ) {
+    return instagramResult;
   }
 
-  return tiktokResult;
+  return {
+    ok: false,
+    code: "INVALID_URL",
+    message:
+      "Link tidak didukung. Saat ini mendukung TikTok dan Instagram (atau @username untuk IG Story).",
+  };
 }
