@@ -2,7 +2,7 @@
 
 - Stack: Next.js App Router + Tailwind CSS v4 + Server Actions + IndexedDB (riwayat unduhan lokal di perangkat)
 - Total Task: 12
-- Selesai: 5
+- Selesai: 6
 
 ## Fase 1: Fondasi Proyek & Skema Data
 
@@ -261,7 +261,7 @@ Konteks File Referensi:
 - Acuan Arsitektur & Alur: baca `FLOW.md` (User Flow, Peta Rute, dan ERD).
 ```
 
-### [ ] T-06: Pembatasan laju per IP
+### [x] T-06: Pembatasan laju per IP
 
 - **Kompleksitas:** MEDIUM
 - **Rekomendasi Model:** Medium / Balanced Tier (Gemini Neon Medium / Pro, Claude Sonnet, GPT-4.1)

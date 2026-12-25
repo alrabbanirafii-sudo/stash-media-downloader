@@ -2,6 +2,7 @@ import type { DownloadFormat, VideoQuality } from "@/lib/db";
 import { ERROR_MESSAGES, type AppErrorCode } from "@/lib/errors";
 import { buildFileName } from "@/lib/format";
 import { isAllowedMediaHost, resolveMediaStream } from "@/lib/provider";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { parseTikTokUrl } from "@/lib/tiktok";
 
 export const runtime = "nodejs";
@@ -149,7 +150,13 @@ function isAbortError(error: unknown, signal: AbortSignal): boolean {
 }
 
 export async function GET(request: Request): Promise<Response> {
-  // T-06: titik masuk pembatasan laju per IP
+  const clientIp = getClientIp(request.headers);
+  const rate = checkRateLimit(clientIp);
+  if (!rate.allowed) {
+    return jsonError("RATE_LIMITED", ERROR_MESSAGES.RATE_LIMITED, 429, {
+      "Retry-After": String(rate.retryAfterSeconds),
+    });
+  }
 
   const { searchParams } = new URL(request.url);
   const rawUrl = searchParams.get("url") ?? "";
