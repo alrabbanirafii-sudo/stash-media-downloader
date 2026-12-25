@@ -80,8 +80,7 @@ function buildMockSvgThumbnail(label: string): string {
 function buildMockInstagram(
   normalizedUrl: string,
   code: string,
-  kind: InstagramInputKind,
-  username?: string
+  kind: InstagramInputKind
 ): ProviderResolveResult {
   const lower = code.toLowerCase();
 
@@ -90,13 +89,6 @@ function buildMockInstagram(
       ok: false,
       code: "PRIVATE_VIDEO",
       message: "Akun atau postingan Instagram ini privat sehingga tidak bisa diunduh.",
-    };
-  }
-  if (lower.includes("nocookie")) {
-    return {
-      ok: false,
-      code: "COOKIE_REQUIRED",
-      message: ERROR_MESSAGES.COOKIE_REQUIRED,
     };
   }
   if (lower.includes("hapus")) {
@@ -108,60 +100,6 @@ function buildMockInstagram(
   }
 
   const streamMap = new Map<string, ResolvedStreamEntry>();
-
-  if (kind === "story" || kind === "stories_all" || lower.includes("story")) {
-    const owner = username ? `@${username}` : "@ig_contoh";
-    const slides: MediaSlide[] = [
-      {
-        index: 1,
-        type: "photo",
-        thumbnail: buildMockSvgThumbnail("Story 1"),
-        format: "jpg",
-        label: "Story 1 (Foto)",
-        estimatedSizeBytes: 112_640,
-      },
-      {
-        index: 2,
-        type: "video",
-        thumbnail: buildMockSvgThumbnail("Story 2"),
-        format: "mp4",
-        label: "Story 2 (Video)",
-        durationSeconds: 15,
-        estimatedSizeBytes: 393_216,
-      },
-    ];
-    streamMap.set("slide-1", {
-      url: `mock://instagram/${code}/slide-1`,
-      contentType: "image/jpeg",
-      format: "jpg",
-      mockBytes: 112_640,
-      referer: IG_REFERER,
-    });
-    streamMap.set("slide-2", {
-      url: `mock://instagram/${code}/slide-2`,
-      contentType: "video/mp4",
-      format: "mp4",
-      mockBytes: 393_216,
-      referer: IG_REFERER,
-    });
-    return {
-      ok: true,
-      isMock: true,
-      info: {
-        platform: "instagram",
-        kind: "story",
-        videoCode: code,
-        normalizedUrl,
-        title: `Story aktif ${owner} (2 item)`,
-        creatorName: owner,
-        thumbnail: slides[0].thumbnail,
-        durationSeconds: 0,
-        options: [],
-        slides,
-      },
-      streamMap,
-    };
-  }
 
   if (lower.includes("car") || lower.includes("carousel")) {
     const slides: MediaSlide[] = [
@@ -321,8 +259,6 @@ async function resolveInstagramShareLink(
       kind: InstagramInputKind;
       code: string;
       normalizedUrl: string;
-      username?: string;
-      storyId?: string;
     }
   | { ok: false; code: AppErrorCode; message: string }
 > {
@@ -380,8 +316,6 @@ async function resolveInstagramShareLink(
           kind: parsed.kind,
           code: parsed.code,
           normalizedUrl: parsed.normalizedUrl,
-          username: parsed.username,
-          storyId: parsed.storyId,
         };
       }
       continue;
@@ -938,176 +872,26 @@ async function fetchInstagramPostOrReel(
   };
 }
 
-async function fetchInstagramUserId(
-  username: string,
-  cookie: string
-): Promise<{ userId: string | null; isPrivate: boolean; notFound: boolean }> {
-  try {
-    const response = await fetch(
-      `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`,
-      {
-        method: "GET",
-        headers: buildIgHeaders(cookie),
-        cache: "no-store",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }
-    );
-    if (response.status === 404) {
-      return { userId: null, isPrivate: false, notFound: true };
-    }
-    if (!response.ok) {
-      return { userId: null, isPrivate: false, notFound: false };
-    }
-    const json = (await response.json()) as {
-      data?: { user?: { id?: string; is_private?: boolean } };
-    };
-    const user = json?.data?.user;
-    return {
-      userId: user?.id ?? null,
-      isPrivate: Boolean(user?.is_private),
-      notFound: !user,
-    };
-  } catch {
-    return { userId: null, isPrivate: false, notFound: false };
-  }
-}
-
-async function fetchInstagramStories(
-  username: string,
-  storyId: string | undefined,
-  code: string,
-  normalizedUrl: string
-): Promise<ProviderResolveResult> {
-  const cookie = getInstagramCookie();
-  if (!cookie) {
-    return {
-      ok: false,
-      code: "COOKIE_REQUIRED",
-      message: ERROR_MESSAGES.COOKIE_REQUIRED,
-    };
-  }
-
-  const profile = await fetchInstagramUserId(username, cookie);
-  if (profile.notFound) {
-    return {
-      ok: false,
-      code: "VIDEO_NOT_FOUND",
-      message: `Akun Instagram @${username} tidak ditemukan.`,
-    };
-  }
-  if (!profile.userId) {
-    return {
-      ok: false,
-      code: "PROVIDER_ERROR",
-      message:
-        "Gagal membaca profil Instagram. Periksa apakah INSTAGRAM_COOKIE masih valid atau coba beberapa saat lagi.",
-    };
-  }
-
-  let items: MobileMediaItem[] = [];
-  try {
-    const reelsRes = await fetch(
-      `https://www.instagram.com/api/v1/feed/reels_media/?reel_ids=${encodeURIComponent(profile.userId)}`,
-      {
-        method: "GET",
-        headers: buildIgHeaders(cookie),
-        cache: "no-store",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }
-    );
-    if (reelsRes.ok) {
-      const reelsJson = (await reelsRes.json()) as {
-        reels_media?: Array<{ items?: MobileMediaItem[] }>;
-        reels?: Record<string, { items?: MobileMediaItem[] }>;
-      };
-      items =
-        reelsJson.reels_media?.[0]?.items ??
-        reelsJson.reels?.[profile.userId]?.items ??
-        [];
-    }
-  } catch {
-    // Lanjut ke pesan kosong/gagal di bawah.
-  }
-
-  if (storyId) {
-    items = items.filter((item) => {
-      const pk = item.pk !== undefined ? String(item.pk) : "";
-      const id = item.id ? item.id.split("_")[0] : "";
-      return pk === storyId || id === storyId || item.id === storyId;
-    });
-  }
-
-  if (items.length === 0) {
-    return {
-      ok: false,
-      code: "NO_ACTIVE_STORY",
-      message: profile.isPrivate
-        ? `Akun @${username} bersifat privat atau belum ada story aktif dalam 24 jam terakhir.`
-        : ERROR_MESSAGES.NO_ACTIVE_STORY,
-    };
-  }
-
-  const built = buildResultFromMobileItems(
-    items,
-    code,
-    normalizedUrl,
-    "story",
-    `@${username}`,
-    storyId
-      ? `Story @${username} (${storyId})`
-      : `Story aktif @${username} (${items.length} item)`
-  );
-
-  if (!built) {
-    return {
-      ok: false,
-      code: "NO_ACTIVE_STORY",
-      message: ERROR_MESSAGES.NO_ACTIVE_STORY,
-    };
-  }
-
-  return built;
-}
-
 export async function resolveInstagram(
   normalizedUrl: string,
   code: string,
   isShortLink: boolean,
-  kind: InstagramInputKind,
-  username?: string,
-  storyId?: string
+  kind: InstagramInputKind
 ): Promise<ProviderResolveResult> {
   if (isMockMode()) {
-    return buildMockInstagram(normalizedUrl, code, kind, username);
+    return buildMockInstagram(normalizedUrl, code, kind);
   }
 
-  let targetKind = kind;
   let targetCode = code;
   let targetUrl = normalizedUrl;
-  let targetUser = username;
-  let targetStoryId = storyId;
 
   if (isShortLink || kind === "share") {
     const redirected = await resolveInstagramShareLink(normalizedUrl);
     if (!redirected.ok) {
       return redirected;
     }
-    targetKind = redirected.kind;
     targetCode = redirected.code;
     targetUrl = redirected.normalizedUrl;
-    targetUser = redirected.username;
-    targetStoryId = redirected.storyId;
-  }
-
-  if (targetKind === "story" || targetKind === "stories_all") {
-    if (!targetUser) {
-      return {
-        ok: false,
-        code: "UNRECOGNIZED_PATH",
-        message: "Username Instagram untuk story tidak ditemukan.",
-      };
-    }
-    return fetchInstagramStories(targetUser, targetStoryId, targetCode, targetUrl);
   }
 
   return fetchInstagramPostOrReel(targetCode, targetUrl);
@@ -1117,9 +901,7 @@ export async function getPublicInstagramInfo(
   normalizedUrl: string,
   code: string,
   isShortLink: boolean,
-  kind: InstagramInputKind,
-  username?: string,
-  storyId?: string
+  kind: InstagramInputKind
 ): Promise<
   | { ok: true; data: VideoInfo }
   | { ok: false; code: AppErrorCode; message: string }
@@ -1128,9 +910,7 @@ export async function getPublicInstagramInfo(
     normalizedUrl,
     code,
     isShortLink,
-    kind,
-    username,
-    storyId
+    kind
   );
   if (!result.ok) {
     return result;
@@ -1143,17 +923,13 @@ export async function resolveInstagramStream(
   code: string,
   isShortLink: boolean,
   kind: InstagramInputKind,
-  username: string | undefined,
-  storyId: string | undefined,
   slideIndex?: number | null
 ): Promise<ResolvedDownloadStream> {
   const result = await resolveInstagram(
     normalizedUrl,
     code,
     isShortLink,
-    kind,
-    username,
-    storyId
+    kind
   );
   if (!result.ok) {
     return result;

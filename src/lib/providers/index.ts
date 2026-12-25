@@ -38,9 +38,7 @@ export async function getPublicMediaInfo(
       detected.normalizedUrl,
       detected.videoCode,
       detected.isShortLink,
-      detected.igKind,
-      detected.username,
-      detected.storyId
+      detected.igKind
     );
   }
 
@@ -70,8 +68,6 @@ export async function resolvePlatformMediaStream(
       detected.videoCode,
       detected.isShortLink,
       detected.igKind,
-      detected.username,
-      detected.storyId,
       slideIndex
     );
   }

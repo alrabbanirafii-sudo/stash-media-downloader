@@ -20,6 +20,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { LinkInput } from "./LinkInput";
 import { PreviewCardSkeleton } from "./PreviewCardSkeleton";
 import { PwaInstallPrompt } from "./PwaInstallPrompt";
+import { StashLogo } from "./StashLogo";
 import { ThemeToggle } from "./ThemeToggle";
 
 const PreviewCard = dynamic(
@@ -37,7 +38,7 @@ const HistoryList = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="rounded-card border border-border bg-surface p-4 text-xs text-ink-muted">
+      <div className="rounded-card border border-border bg-surface px-4 py-3 text-xs text-ink-muted">
         Memuat riwayat...
       </div>
     ),
@@ -319,15 +320,17 @@ export function DownloaderApp() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 py-6">
       <header className="mb-5">
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-            {APP_NAME}
-          </h1>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <StashLogo className="h-8 w-8 shrink-0 rounded-lg border border-border/50" />
+            <h1 className="text-xl font-bold tracking-tight text-ink">
+              {APP_NAME}
+            </h1>
+          </div>
           <ThemeToggle />
         </div>
-        <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-          Unduh video, foto, carousel, dan story dari TikTok atau Instagram.
-          Tanpa iklan dan tanpa pelacak.
+        <p className="mt-2 text-sm text-ink-muted">
+          Simpan video & foto TikTok dan Instagram.
         </p>
       </header>
 
@@ -459,11 +462,8 @@ export function DownloaderApp() {
         />
       </main>
 
-      <footer className="mt-8 flex flex-col gap-3 border-t border-border pt-4 text-xs leading-relaxed text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          Tanpa pelacak, tanpa penyimpanan media di server. Unduh hanya untuk
-          keperluan pribadi dan hormati hak cipta pembuat konten.
-        </p>
+      <footer className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-4 text-xs text-ink-muted">
+        <span>Disimpan lokal di perangkat</span>
         <Link
           href="/cara-pakai"
           className="inline-flex min-h-11 shrink-0 items-center font-semibold text-accent underline underline-offset-4 hover:text-accent-hover"

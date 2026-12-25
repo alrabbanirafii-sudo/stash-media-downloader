@@ -7,60 +7,50 @@ import { APP_NAME } from "@/lib/app-config";
 export const metadata: Metadata = {
   title: `Cara Pakai | ${APP_NAME}`,
   description:
-    "Panduan singkat mengunduh video, foto, carousel, dan story dari TikTok maupun Instagram.",
+    "Panduan singkat menyimpan video dan foto dari TikTok maupun Instagram dengan Stash.",
 };
 
 const STEPS = [
   {
     number: "01",
-    title: "Salin link atau siapkan @username",
+    title: "Salin link dari TikTok atau Instagram",
     detail:
-      "Salin link video, foto slideshow, atau story publik dari TikTok, atau link post, Reels, carousel, dan story dari Instagram. Untuk melihat semua story aktif Instagram, kamu juga cukup mengetik @username.",
+      "Buka postingan publik (video atau foto slideshow TikTok, atau foto, Reels, dan carousel Instagram), tekan Bagikan, lalu pilih Salin Tautan.",
   },
   {
     number: "02",
-    title: "Tempel di satu kotak pintar",
+    title: "Tempel di kotak utama Stash",
     detail:
-      "Tempel langsung di kolom utama. Aplikasi otomatis mengenali platform dari link yang ditempel tanpa perlu memilih tab secara manual.",
+      "Stash otomatis mengenali platform dari link yang kamu tempel. Setelah terpasang di Android, kamu juga bisa tekan Bagikan langsung ke Stash.",
   },
   {
     number: "03",
-    title: "Unduh satuan atau semua slide",
+    title: "Pilih kualitas lalu unduh",
     detail:
-      "Untuk video TikTok, pilih MP4 (360p sampai 1080p) atau MP3. Untuk carousel atau foto slideshow, tekan Unduh pada slide tertentu atau tekan Unduh Semua untuk menyimpan berurutan.",
+      "Untuk video TikTok, pilih MP4 (360p sampai 1080p) atau MP3. Untuk carousel atau foto slideshow, unduh satu per satu atau tekan Unduh Semua.",
   },
 ] as const;
 
 const FAQS = [
   {
-    question: "Apakah link atau file saya disimpan di server?",
+    question: "Apakah riwayat unduhan saya terlihat orang lain?",
     answer:
-      "Tidak. Server hanya meneruskan file sementara langsung ke browser kamu. Riwayat 20 unduhan terbaru per platform disimpan lokal di perangkat kamu sendiri (IndexedDB).",
+      "Tidak. Riwayat disimpan 100% di browser perangkat masing-masing (IndexedDB). Server tidak menyimpan file maupun catatan link.",
   },
   {
-    question: "Bagaimana cara mengunduh Instagram Story?",
+    question: "Bagaimana cara pasang Stash di HP Android?",
     answer:
-      "Instagram Story membutuhkan cookie sesi Instagram lokal. Tambahkan variabel INSTAGRAM_COOKIE di file .env.local pada komputer kamu (disarankan memakai akun kedua), lalu restart server. Nilai cookie hanya dibaca di server dan tidak pernah dikirim ke browser.",
+      "Buka Stash lewat Chrome di HP Android, lalu tekan tombol Pasang (atau menu titik tiga Chrome lalu pilih Install App). Semua hasil unduhan otomatis masuk ke folder Downloads HP kamu.",
   },
   {
     question: "Kenapa video TikTok 1080p minta codec HEVC di Windows Media Player?",
     answer:
-      "File 1080p dari TikTok sering memakai format HEVC (H.265) yang codec-nya tidak gratis di Windows Media Player bawaan. Kamu bisa memutarnya gratis memakai VLC Media Player atau Chrome/Edge, atau pilih 720p (H.264) agar langsung jalan di semua perangkat.",
+      "File 1080p dari TikTok sering memakai format HEVC (H.265) yang codec-nya tidak gratis di Windows Media Player bawaan. Putar gratis dengan VLC atau Chrome/Edge, atau pilih 720p (H.264).",
   },
   {
-    question: "Kenapa carousel Instagram kadang hanya menampilkan foto?",
+    question: "Apa yang belum didukung?",
     answer:
-      "Tanpa cookie sesi, halaman embed publik Instagram terkadang hanya menyediakan gambar sampul untuk slide tertentu. Isi INSTAGRAM_COOKIE di .env.local jika ingin mengambil versi penuh semua slide.",
-  },
-  {
-    question: "Kenapa akun privat atau postingan terhapus gagal diunduh?",
-    answer:
-      "Postingan privat membutuhkan izin akun pemiliknya dan postingan yang sudah dihapus tidak lagi tersedia di server sumber.",
-  },
-  {
-    question: "Bagaimana cara pasang ke HP Android dan di mana file tersimpan?",
-    answer:
-      "Buka situs ini lewat Chrome di HP Android, lalu tekan tombol Pasang yang muncul (atau menu titik tiga Chrome lalu pilih Install App). Setelah terpasang, kamu bisa langsung kirim link dari tombol Bagikan di TikTok atau Instagram ke aplikasi ini. Semua file MP4, MP3, atau JPG otomatis tersimpan di folder Downloads HP kamu.",
+      "Akun privat, postingan yang sudah dihapus, serta Instagram Story dan Highlight belum didukung karena membutuhkan login akun.",
   },
 ] as const;
 
@@ -74,7 +64,7 @@ export default function CaraPakaiPage() {
             className="inline-flex min-h-11 items-center gap-1 rounded-control pr-3 text-sm font-semibold text-accent hover:text-accent-hover"
           >
             <ChevronLeftIcon className="h-4 w-4" />
-            <span>Kembali ke Beranda</span>
+            <span>Kembali ke {APP_NAME}</span>
           </Link>
           <ThemeToggle />
         </div>
@@ -82,9 +72,8 @@ export default function CaraPakaiPage() {
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink">
           Cara Pakai
         </h1>
-        <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-          Tiga langkah singkat untuk menyimpan video, foto, carousel, dan story
-          dari TikTok atau Instagram.
+        <p className="mt-1 text-sm text-ink-muted">
+          Tiga langkah singkat menyimpan video & foto TikTok dan Instagram.
         </p>
       </header>
 
@@ -138,12 +127,12 @@ export default function CaraPakaiPage() {
             href="/"
             className="inline-flex min-h-12 w-full items-center justify-center rounded-control bg-accent px-5 text-sm font-semibold text-surface transition-colors hover:bg-accent-hover active:bg-accent-active"
           >
-            Mulai unduh media
+            Mulai pakai {APP_NAME}
           </Link>
         </div>
       </main>
 
-      <footer className="mt-8 border-t border-border pt-4 text-xs leading-relaxed text-ink-muted">
+      <footer className="mt-8 border-t border-border pt-4 text-xs text-ink-muted">
         Unduh hanya untuk keperluan pribadi dan hormati hak cipta pembuat
         konten.
       </footer>

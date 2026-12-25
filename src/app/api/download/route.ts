@@ -49,11 +49,9 @@ function statusFromErrorCode(code: AppErrorCode): number {
       return 400;
     case "PRIVATE_VIDEO":
     case "REGION_RESTRICTED":
-    case "COOKIE_REQUIRED":
       return 403;
     case "VIDEO_NOT_FOUND":
     case "VIDEO_UNAVAILABLE":
-    case "NO_ACTIVE_STORY":
     case "EXPIRED_SHORT_LINK":
       return 404;
     case "RATE_LIMITED":

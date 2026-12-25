@@ -23,8 +23,6 @@ export type DetectedPlatformInput =
       isShortLink: boolean;
       normalizedUrl: string;
       igKind: InstagramInputKind;
-      username?: string;
-      storyId?: string;
     }
   | {
       ok: false;
@@ -62,7 +60,7 @@ export function detectPlatformInput(
     return {
       ok: false,
       code: "EMPTY_URL",
-      message: "Tempel link TikTok, Instagram, atau ketik @username dulu.",
+      message: "Tempel link TikTok atau Instagram dulu.",
     };
   }
 
@@ -89,8 +87,6 @@ export function detectPlatformInput(
       isShortLink: instagramResult.isShortLink,
       normalizedUrl: instagramResult.normalizedUrl,
       igKind: instagramResult.kind,
-      username: instagramResult.username,
-      storyId: instagramResult.storyId,
     };
   }
 
@@ -98,17 +94,13 @@ export function detectPlatformInput(
   if (candidates.some((u) => isAllowedTikTokHost(u.hostname))) {
     return tiktokResult;
   }
-  if (
-    candidates.some((u) => isAllowedInstagramHost(u.hostname)) ||
-    trimmed.startsWith("@")
-  ) {
+  if (candidates.some((u) => isAllowedInstagramHost(u.hostname))) {
     return instagramResult;
   }
 
   return {
     ok: false,
     code: "INVALID_URL",
-    message:
-      "Link tidak didukung. Saat ini mendukung TikTok dan Instagram (atau @username untuk IG Story).",
+    message: "Link tidak didukung. Gunakan link TikTok atau Instagram publik.",
   };
 }

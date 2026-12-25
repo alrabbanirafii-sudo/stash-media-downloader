@@ -8,8 +8,6 @@ export type AppErrorCode =
   | "VIDEO_UNAVAILABLE"
   | "REGION_RESTRICTED"
   | "RATE_LIMITED"
-  | "COOKIE_REQUIRED"
-  | "NO_ACTIVE_STORY"
   | "NETWORK_ERROR"
   | "PROVIDER_ERROR"
   | "INVALID_PARAMS"
@@ -28,10 +26,6 @@ export const ERROR_MESSAGES: Record<AppErrorCode, string> = {
     "Video tidak bisa diakses. Pastikan akun dan videonya bersifat publik, belum dihapus, dan link sudah benar.",
   REGION_RESTRICTED: "Video ini dibatasi di wilayahmu.",
   RATE_LIMITED: "Terlalu banyak permintaan, coba lagi dalam 30 detik",
-  COOKIE_REQUIRED:
-    "Instagram Story butuh cookie sesi Instagram lokal. Tambahkan INSTAGRAM_COOKIE di file .env.local (disarankan pakai akun kedua), lalu restart server.",
-  NO_ACTIVE_STORY:
-    "Akun ini belum punya story aktif dalam 24 jam terakhir, atau akunnya bersifat privat.",
   NETWORK_ERROR: "Koneksi terputus, coba lagi.",
   PROVIDER_ERROR: "Layanan sumber sedang bermasalah. Coba lagi sebentar.",
   INVALID_PARAMS: "Parameter tidak valid: link TikTok tidak dikenali.",

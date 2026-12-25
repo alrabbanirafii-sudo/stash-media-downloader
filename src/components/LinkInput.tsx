@@ -92,7 +92,7 @@ export function LinkInput({
       typeof navigator.clipboard.readText !== "function"
     ) {
       setClipboardNotice(
-        "Browser tidak mendukung baca clipboard otomatis. Tempel link secara manual di kolom ini."
+        "Browser tidak mendukung baca clipboard otomatis. Tempel link secara manual."
       );
       inputRef.current?.focus();
       return;
@@ -103,7 +103,7 @@ export function LinkInput({
       const trimmed = text.trim();
       if (!trimmed) {
         setClipboardNotice(
-          "Clipboard belum berisi link yang didukung. Salin link dari TikTok atau Instagram, lalu coba lagi."
+          "Clipboard kosong. Salin link TikTok atau Instagram dulu."
         );
         inputRef.current?.focus();
         return;
@@ -121,7 +121,7 @@ export function LinkInput({
       onValidLink(detected.normalizedUrl, trimmed, detected.platform);
     } catch {
       setClipboardNotice(
-        "Browser tidak mengizinkan akses clipboard. Tempel link secara manual di kolom ini."
+        "Izin clipboard ditolak. Tempel link secara manual di kolom ini."
       );
       inputRef.current?.focus();
     }
@@ -136,7 +136,6 @@ export function LinkInput({
 
   const displayedError = inlineError || externalError;
   const errorId = "media-url-error";
-  const helpId = "media-url-help";
 
   return (
     <form
@@ -144,12 +143,12 @@ export function LinkInput({
       className="rounded-card border border-border bg-surface p-4"
       noValidate
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <label
           htmlFor="media-url"
           className="text-sm font-semibold text-ink"
         >
-          Link media atau @username
+          Tempel link
         </label>
 
         <div
@@ -174,13 +173,13 @@ export function LinkInput({
         </div>
       </div>
 
-      <div className="relative mt-2 flex items-center">
+      <div className="relative mt-2.5 flex items-center">
         <input
           ref={inputRef}
           id="media-url"
           name="url"
-          type="text"
-          inputMode="text"
+          type="url"
+          inputMode="url"
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="none"
@@ -189,10 +188,10 @@ export function LinkInput({
           value={value}
           onChange={(e) => handleChange(e.target.value)}
           onPaste={handlePaste}
-          placeholder="Tempel link TikTok / Instagram atau @username"
+          placeholder="Tempel link TikTok atau Instagram"
           aria-invalid={Boolean(displayedError)}
-          aria-describedby={`${helpId}${displayedError ? ` ${errorId}` : ""}`}
-          className={`min-h-12 w-full rounded-control border bg-surface pl-3.5 text-base text-ink placeholder:text-ink-muted/80 transition-colors ${
+          aria-describedby={displayedError ? errorId : undefined}
+          className={`min-h-12 w-full rounded-control border bg-surface pl-3.5 text-sm text-ink placeholder:text-ink-muted/80 transition-colors sm:text-base ${
             value ? "pr-12" : "pr-3.5"
           } ${
             displayedError
@@ -212,13 +211,6 @@ export function LinkInput({
           </button>
         )}
       </div>
-
-      <p id={helpId} className="mt-2 text-xs leading-relaxed text-ink-muted">
-        Mendukung video, foto, carousel, dan story TikTok atau Instagram.{" "}
-        <span className="font-mono text-[11px] text-ink-muted">
-          Contoh: vt.tiktok.com/... · instagram.com/p/... · @namaakun
-        </span>
-      </p>
 
       {displayedError && (
         <div
@@ -242,7 +234,7 @@ export function LinkInput({
         </p>
       )}
 
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+      <div className="mt-3 flex gap-2">
         <button
           type="button"
           onClick={handleClipboardClick}
@@ -250,15 +242,15 @@ export function LinkInput({
           className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-subtle active:bg-border/50 disabled:opacity-60"
         >
           <ClipboardIcon className="h-4 w-4 shrink-0" />
-          <span>Tempel dari Clipboard</span>
+          <span>Tempel</span>
         </button>
 
         <button
           type="submit"
           disabled={disabled || !value.trim()}
-          className="inline-flex min-h-11 items-center justify-center rounded-control border border-ink bg-ink px-4 text-sm font-medium text-surface transition-colors hover:bg-ink/90 active:bg-ink/80 disabled:border-border disabled:bg-surface-subtle disabled:text-ink-muted"
+          className="inline-flex min-h-11 min-w-[88px] items-center justify-center rounded-control border border-ink bg-ink px-5 text-sm font-semibold text-surface transition-colors hover:bg-ink/90 active:bg-ink/80 disabled:border-border disabled:bg-surface-subtle disabled:text-ink-muted"
         >
-          Cek link
+          Cek
         </button>
       </div>
     </form>

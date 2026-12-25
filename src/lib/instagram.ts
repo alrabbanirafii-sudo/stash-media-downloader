@@ -35,20 +35,13 @@ const RESERVED_PATHS = new Set<string>([
 const IG_ALPHABET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-export type InstagramInputKind =
-  | "post"
-  | "reel"
-  | "share"
-  | "story"
-  | "stories_all";
+export type InstagramInputKind = "post" | "reel" | "share";
 
 export type ParseInstagramResult =
   | {
       ok: true;
       kind: InstagramInputKind;
       code: string;
-      username?: string;
-      storyId?: string;
       isShortLink: boolean;
       normalizedUrl: string;
     }
@@ -84,48 +77,18 @@ export function shortcodeToMediaId(shortcode: string): string | null {
 const POST_OR_REEL_REGEX =
   /^\/(?:([A-Za-z0-9._]{1,30})\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]{3,40})(?:\/|$)/i;
 const SHARE_REGEX = /^\/share\/(?:([A-Za-z0-9_-]+)\/)?([A-Za-z0-9_-]{3,60})(?:\/|$)/i;
-const STORY_WITH_ID_REGEX = /^\/stories\/([A-Za-z0-9._]{1,30})\/(\d+)(?:\/|$)/i;
-const STORY_PROFILE_REGEX = /^\/stories\/([A-Za-z0-9._]{1,30})(?:\/|$)/i;
-const PROFILE_REGEX = /^\/([A-Za-z0-9._]{1,30})\/?$/;
-const HANDLE_REGEX = /^@([A-Za-z0-9._]{1,30})$/;
+const STORY_REGEX = /^\/stories(?:\/|$)/i;
 
 export function parseInstagramInput(input: string): ParseInstagramResult {
-  if (typeof input !== "string") {
+  if (typeof input !== "string" || !input.trim()) {
     return {
       ok: false,
       code: "EMPTY_URL",
-      message: "Tempel link Instagram atau ketik @username dulu.",
+      message: "Tempel link Instagram dulu.",
     };
   }
 
   const trimmed = input.trim();
-  if (!trimmed) {
-    return {
-      ok: false,
-      code: "EMPTY_URL",
-      message: "Tempel link Instagram atau ketik @username dulu.",
-    };
-  }
-
-  const handleMatch = trimmed.match(HANDLE_REGEX);
-  if (handleMatch) {
-    const username = handleMatch[1].toLowerCase();
-    if (RESERVED_PATHS.has(username)) {
-      return {
-        ok: false,
-        code: "UNRECOGNIZED_PATH",
-        message: "Username Instagram tidak valid.",
-      };
-    }
-    return {
-      ok: true,
-      kind: "stories_all",
-      code: `story_${username}`,
-      username,
-      isShortLink: false,
-      normalizedUrl: `https://www.instagram.com/stories/${username}/`,
-    };
-  }
 
   let parsed: URL | null = null;
   try {
@@ -153,8 +116,7 @@ export function parseInstagramInput(input: string): ParseInstagramResult {
     return {
       ok: false,
       code: "INVALID_URL",
-      message:
-        "Ini bukan link Instagram atau @username yang valid. Contoh: instagram.com/p/CODE/ atau @namaakun.",
+      message: "Ini bukan link Instagram. Salin link post, Reels, atau carousel.",
     };
   }
 
@@ -176,6 +138,15 @@ export function parseInstagramInput(input: string): ParseInstagramResult {
   }
 
   const pathname = parsed.pathname;
+
+  if (STORY_REGEX.test(pathname)) {
+    return {
+      ok: false,
+      code: "UNRECOGNIZED_PATH",
+      message:
+        "Story dan highlight Instagram belum didukung. Gunakan link post, Reels, atau carousel publik.",
+    };
+  }
 
   const shareMatch = pathname.match(SHARE_REGEX);
   if (shareMatch) {
@@ -217,67 +188,10 @@ export function parseInstagramInput(input: string): ParseInstagramResult {
     };
   }
 
-  const storyIdMatch = pathname.match(STORY_WITH_ID_REGEX);
-  if (storyIdMatch) {
-    const username = storyIdMatch[1].toLowerCase();
-    const storyId = storyIdMatch[2];
-    if (username === "highlights") {
-      return {
-        ok: false,
-        code: "UNRECOGNIZED_PATH",
-        message: "Format highlight Instagram belum didukung di tahap ini.",
-      };
-    }
-    return {
-      ok: true,
-      kind: "story",
-      code: `${username}_${storyId}`,
-      username,
-      storyId,
-      isShortLink: false,
-      normalizedUrl: `https://www.instagram.com/stories/${username}/${storyId}/`,
-    };
-  }
-
-  const storyProfileMatch = pathname.match(STORY_PROFILE_REGEX);
-  if (storyProfileMatch) {
-    const username = storyProfileMatch[1].toLowerCase();
-    if (username === "highlights") {
-      return {
-        ok: false,
-        code: "UNRECOGNIZED_PATH",
-        message: "Format highlight Instagram belum didukung di tahap ini.",
-      };
-    }
-    return {
-      ok: true,
-      kind: "stories_all",
-      code: `story_${username}`,
-      username,
-      isShortLink: false,
-      normalizedUrl: `https://www.instagram.com/stories/${username}/`,
-    };
-  }
-
-  const profileMatch = pathname.match(PROFILE_REGEX);
-  if (profileMatch) {
-    const username = profileMatch[1].toLowerCase();
-    if (!RESERVED_PATHS.has(username)) {
-      return {
-        ok: true,
-        kind: "stories_all",
-        code: `story_${username}`,
-        username,
-        isShortLink: false,
-        normalizedUrl: `https://www.instagram.com/stories/${username}/`,
-      };
-    }
-  }
-
   return {
     ok: false,
     code: "UNRECOGNIZED_PATH",
     message:
-      "Format link Instagram tidak dikenali. Gunakan link post, Reels, carousel, story, atau @username.",
+      "Format link Instagram tidak dikenali. Gunakan link post, Reels, atau carousel publik.",
   };
 }

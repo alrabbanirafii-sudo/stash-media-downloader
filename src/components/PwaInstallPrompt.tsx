@@ -64,24 +64,24 @@ export function PwaInstallPrompt() {
   return (
     <div
       role="region"
-      aria-label="Pasang aplikasi ke HP"
-      className="flex flex-col gap-2.5 rounded-card border border-border-strong bg-surface p-3.5 sm:flex-row sm:items-center sm:justify-between"
+      aria-label="Pasang Stash ke HP"
+      className="flex items-center justify-between gap-3 rounded-card border border-border-strong bg-surface p-3"
     >
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold text-ink">
-          Pasang ke layar utama HP Android
+          Pasang Stash di HP Android
         </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
-          Buka layar penuh seperti aplikasi dan bisa langsung terima tombol
-          Bagikan dari TikTok atau Instagram.
+        <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">
+          Buka layar penuh dan terima tombol Bagikan langsung dari TikTok atau
+          Instagram.
         </p>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         <button
           type="button"
           onClick={() => void handleInstall()}
-          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-control bg-accent px-3.5 text-xs font-semibold text-surface transition-colors hover:bg-accent-hover active:bg-accent-active sm:flex-initial"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control bg-accent px-3.5 text-xs font-semibold text-surface transition-colors hover:bg-accent-hover active:bg-accent-active"
         >
           <DownloadIcon className="h-3.5 w-3.5" />
           <span>Pasang</span>

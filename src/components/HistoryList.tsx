@@ -123,7 +123,7 @@ export function HistoryList({
       const msg =
         err instanceof Error && err.message
           ? err.message
-          : "Riwayat tidak bisa dibuka di browser ini. Unduhan tetap bisa dipakai seperti biasa.";
+          : "Riwayat tidak bisa dibuka di browser ini.";
       setError(msg);
     } finally {
       setLoading(false);
@@ -143,7 +143,7 @@ export function HistoryList({
         const msg =
           err instanceof Error && err.message
             ? err.message
-            : "Riwayat tidak bisa dibuka di browser ini. Unduhan tetap bisa dipakai seperti biasa.";
+            : "Riwayat tidak bisa dibuka di browser ini.";
         setError(msg);
       })
       .finally(() => {
@@ -161,7 +161,7 @@ export function HistoryList({
       !navigator.clipboard ||
       typeof navigator.clipboard.writeText !== "function"
     ) {
-      setError("Browser tidak mendukung salin otomatis. Silakan salin link manual.");
+      setError("Browser tidak mendukung salin otomatis.");
       return;
     }
 
@@ -173,7 +173,7 @@ export function HistoryList({
         setCopiedId((prev) => (prev === item.id ? null : prev));
       }, 2_500);
     } catch {
-      setError("Gagal menyalin link ke clipboard.");
+      setError("Gagal menyalin link.");
     }
   }
 
@@ -190,8 +190,8 @@ export function HistoryList({
         await clearDownloads(targetPlatform);
         setNotice(
           filter === "all"
-            ? "Semua riwayat sudah dibersihkan."
-            : `Riwayat ${PLATFORM_CONFIG[filter].label} sudah dibersihkan.`
+            ? "Riwayat dibersihkan."
+            : `Riwayat ${PLATFORM_CONFIG[filter].label} dibersihkan.`
         );
         await loadItems();
       }
@@ -204,67 +204,60 @@ export function HistoryList({
     }
   }
 
+  const showControls = items.length > 0 || filter !== "all";
   const emptyText =
     filter === "all"
-      ? "Video, foto, carousel, atau story yang kamu unduh akan muncul di sini."
+      ? "Belum ada riwayat"
       : PLATFORM_CONFIG[filter].emptyHistoryText;
 
-  const deleteAllLabel =
-    filter === "all"
-      ? "Hapus Semua Riwayat"
-      : `Hapus Riwayat ${PLATFORM_CONFIG[filter].label}`;
-
   return (
-    <section aria-labelledby="history-heading" className="space-y-3 pt-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 id="history-heading" className="text-base font-bold text-ink">
-            Riwayat unduhan
-          </h2>
-          <p className="text-xs text-ink-muted">
-            Tersimpan lokal di perangkat ini (maks. 20 terbaru per platform).
-          </p>
-        </div>
+    <section aria-labelledby="history-heading" className="space-y-3 pt-1">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="history-heading" className="text-sm font-bold text-ink">
+          Riwayat
+        </h2>
 
         {items.length > 0 && (
           <button
             type="button"
             onClick={() => setDialog({ kind: "all" })}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-xs font-medium text-error transition-colors hover:bg-error-bg active:bg-error-bg"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border bg-surface px-3 text-xs font-medium text-error transition-colors hover:border-error-border hover:bg-error-bg"
           >
             <TrashIcon className="h-3.5 w-3.5" />
-            <span>{deleteAllLabel}</span>
+            <span>Hapus</span>
           </button>
         )}
       </div>
 
-      <div
-        role="group"
-        aria-label="Filter riwayat berdasarkan platform"
-        className="flex flex-wrap items-center gap-2"
-      >
-        {FILTER_OPTIONS.map((opt) => {
-          const active = filter === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                setNotice(null);
-                setFilter(opt.id);
-              }}
-              className={`min-h-11 rounded-control border px-3.5 text-xs font-semibold transition-colors ${
-                active
-                  ? "border-accent bg-accent-soft text-accent-hover"
-                  : "border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink"
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
+      {showControls && (
+        <div
+          role="group"
+          aria-label="Filter riwayat berdasarkan platform"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {FILTER_OPTIONS.map((opt) => {
+            const active = filter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setNotice(null);
+                  setFilter(opt.id);
+                }}
+                className={`min-h-11 rounded-control border px-3.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "border-accent bg-accent-soft text-accent-hover"
+                    : "border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {notice && (
         <p
@@ -280,32 +273,24 @@ export function HistoryList({
         <div
           role="status"
           aria-live="polite"
-          className="space-y-2 rounded-card border border-border bg-surface p-4"
+          className="rounded-card border border-border bg-surface px-4 py-3 text-xs text-ink-muted"
         >
-          <p className="text-xs text-ink-muted">Memuat riwayat...</p>
-          <div className="flex gap-3">
-            <div className="h-16 w-12 shrink-0 rounded-chip bg-surface-subtle" />
-            <div className="flex-1 space-y-2 py-1">
-              <div className="h-3.5 w-3/4 rounded bg-surface-subtle" />
-              <div className="h-3 w-1/2 rounded bg-surface-subtle" />
-            </div>
-          </div>
+          Memuat riwayat...
         </div>
       )}
 
       {!loading && error && (
         <div
           role="alert"
-          className="rounded-card border border-warning-border/50 bg-warning-bg p-4 text-xs leading-relaxed text-warning"
+          className="rounded-card border border-warning-border/50 bg-warning-bg p-3 text-xs leading-relaxed text-warning"
         >
           {error}
         </div>
       )}
 
       {!loading && !error && items.length === 0 && (
-        <div className="rounded-card border border-dashed border-border bg-surface-subtle/40 px-4 py-6 text-center">
-          <p className="text-sm font-medium text-ink">Belum ada unduhan</p>
-          <p className="mt-1 text-xs text-ink-muted">{emptyText}</p>
+        <div className="rounded-card border border-dashed border-border bg-surface-subtle/30 px-4 py-5 text-center">
+          <p className="text-xs font-medium text-ink-muted">{emptyText}</p>
         </div>
       )}
 
@@ -346,7 +331,7 @@ export function HistoryList({
                       <StatusBadge status={item.status} />
                     </div>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-muted">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                       <span className="rounded-chip border border-border bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-ink">
                         {PLATFORM_CONFIG[itemPlatform].label}
                       </span>
@@ -382,12 +367,12 @@ export function HistoryList({
                         {copiedId === item.id ? (
                           <>
                             <CheckIcon className="h-3.5 w-3.5 text-success" />
-                            <span>Link disalin</span>
+                            <span>Disalin</span>
                           </>
                         ) : (
                           <>
                             <CopyIcon className="h-3.5 w-3.5" />
-                            <span>Salin link</span>
+                            <span>Salin</span>
                           </>
                         )}
                       </button>
@@ -415,13 +400,13 @@ export function HistoryList({
           dialog.kind === "all"
             ? filter === "all"
               ? "Hapus seluruh riwayat?"
-              : `Hapus seluruh riwayat ${PLATFORM_CONFIG[filter].label}?`
+              : `Hapus riwayat ${PLATFORM_CONFIG[filter].label}?`
             : "Hapus dari riwayat?"
         }
         description={
           dialog.kind === "all"
-            ? `Semua catatan unduhan ${activeFilterLabel} di perangkat ini akan dihapus. File yang sudah tersimpan tidak ikut terhapus.`
-            : "Catatan unduhan ini akan dihapus dari daftar riwayat. File yang sudah tersimpan tidak ikut terhapus."
+            ? `Semua catatan unduhan ${activeFilterLabel} di perangkat ini akan dihapus. File tersimpan tidak ikut terhapus.`
+            : "Catatan unduhan ini akan dihapus dari riwayat. File tersimpan tidak ikut terhapus."
         }
         confirmLabel={dialog.kind === "all" ? "Hapus semua" : "Hapus"}
         onConfirm={() => void handleConfirmDelete()}
