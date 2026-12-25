@@ -1,6 +1,6 @@
 "use client";
 
-export type DownloadPlatform = "tiktok" | "instagram";
+export type DownloadPlatform = "tiktok" | "instagram" | "x";
 export type MediaKind = "video" | "photo" | "carousel" | "story";
 export type DownloadFormat = "mp4" | "mp3" | "jpg";
 export type VideoQuality = "360p" | "540p" | "720p" | "1080p";
@@ -171,8 +171,12 @@ function awaitTransaction(tx: IDBTransaction, errorMessage: string): Promise<voi
   });
 }
 
+function isValidPlatform(value: unknown): value is DownloadPlatform {
+  return value === "tiktok" || value === "instagram" || value === "x";
+}
+
 function normalizeRecordPlatform(record: DownloadRecord): DownloadPlatform {
-  return record.platform === "instagram" ? "instagram" : "tiktok";
+  return isValidPlatform(record.platform) ? record.platform : "tiktok";
 }
 
 async function trimOldDownloads(
@@ -215,8 +219,9 @@ async function trimOldDownloads(
 export async function addDownload(input: AddDownloadInput): Promise<DownloadRecord> {
   const db = await openDb();
   try {
-    const platform: DownloadPlatform =
-      input.platform === "instagram" ? "instagram" : "tiktok";
+    const platform: DownloadPlatform = isValidPlatform(input.platform)
+      ? input.platform
+      : "tiktok";
     const record: DownloadRecord = {
       ...input,
       platform,
@@ -352,8 +357,7 @@ export async function getPreferences(): Promise<Preferences> {
       ...(stored.theme === "light" || stored.theme === "dark"
         ? { theme: stored.theme }
         : {}),
-      ...(stored.activePlatform === "tiktok" ||
-      stored.activePlatform === "instagram"
+      ...(isValidPlatform(stored.activePlatform)
         ? { activePlatform: stored.activePlatform }
         : {}),
     };
@@ -391,7 +395,7 @@ export async function setPreferences(
       (prefs.theme ?? existing?.theme) === "dark"
         ? { theme: prefs.theme ?? existing?.theme }
         : {}),
-      ...(mergedPlatform === "tiktok" || mergedPlatform === "instagram"
+      ...(isValidPlatform(mergedPlatform)
         ? { activePlatform: mergedPlatform }
         : {}),
     };

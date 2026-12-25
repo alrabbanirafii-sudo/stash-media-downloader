@@ -7,15 +7,15 @@ import { APP_NAME } from "@/lib/app-config";
 export const metadata: Metadata = {
   title: `Cara Pakai | ${APP_NAME}`,
   description:
-    "Panduan singkat menyimpan video dan foto dari TikTok maupun Instagram dengan Stash.",
+    "Panduan singkat menyimpan video dan foto dari TikTok, Instagram, maupun X dengan Stash.",
 };
 
 const STEPS = [
   {
     number: "01",
-    title: "Salin link dari TikTok atau Instagram",
+    title: "Salin link dari TikTok, Instagram, atau X",
     detail:
-      "Buka postingan publik (video atau foto slideshow TikTok, atau foto, Reels, dan carousel Instagram), tekan Bagikan, lalu pilih Salin Tautan.",
+      "Buka postingan publik (video atau foto slideshow TikTok, foto/carousel Instagram, atau video, GIF, foto, dan Quote Tweet X), tekan Bagikan, lalu pilih Salin Tautan.",
   },
   {
     number: "02",
@@ -27,7 +27,7 @@ const STEPS = [
     number: "03",
     title: "Pilih kualitas lalu unduh",
     detail:
-      "Untuk video TikTok, pilih MP4 (360p sampai 1080p) atau MP3. Untuk carousel atau foto slideshow, unduh satu per satu atau tekan Unduh Semua.",
+      "Untuk video TikTok dan X, pilih kualitas MP4 yang tersedia (TikTok juga mendukung MP3). Untuk GIF, carousel, atau multi-media, unduh satu per satu atau tekan Unduh Semua.",
   },
 ] as const;
 
@@ -36,6 +36,11 @@ const FAQS = [
     question: "Apakah riwayat unduhan saya terlihat orang lain?",
     answer:
       "Tidak. Riwayat disimpan 100% di browser perangkat masing-masing (IndexedDB). Server tidak menyimpan file maupun catatan link.",
+  },
+  {
+    question: "Apa saja yang didukung dari X (Twitter)?",
+    answer:
+      "Video publik dengan pilihan resolusi asli (H.264), GIF (tersimpan sebagai MP4), foto dan multi-media (2 sampai 4 item), serta media di dalam Quote Tweet jika post luarnya hanya teks. X belum menyediakan unduhan audio MP3 terpisah.",
   },
   {
     question: "Bagaimana cara pasang Stash di HP Android?",
@@ -50,7 +55,7 @@ const FAQS = [
   {
     question: "Apa yang belum didukung?",
     answer:
-      "Akun privat, postingan yang sudah dihapus, serta Instagram Story dan Highlight belum didukung karena membutuhkan login akun.",
+      "Akun privat, postingan yang sudah dihapus, post X yang hanya berisi teks atau kartu berita, X Spaces/Live, serta Instagram Story dan Highlight belum didukung.",
   },
 ] as const;
 
@@ -73,7 +78,7 @@ export default function CaraPakaiPage() {
           Cara Pakai
         </h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Tiga langkah singkat menyimpan video & foto TikTok dan Instagram.
+          Tiga langkah singkat menyimpan video & foto TikTok, Instagram, dan X.
         </p>
       </header>
 

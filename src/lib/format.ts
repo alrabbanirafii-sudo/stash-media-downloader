@@ -136,14 +136,14 @@ export function formatRelativeDate(
  * Bangun nama file aman lintas platform:
  * - TikTok tunggal: tiktok_{kodeVideo}_{kualitas}{dup}.{ext}
  * - Slide (carousel/slideshow/story): {platform}_{kode}_slide{N}{dup}.{ext}
- * - Instagram tunggal: instagram_{kode}{dup}.{ext} (atau _{kualitas} jika diberikan)
+ * - Instagram/X tunggal: {platform}_{kode}{dup}.{ext} (atau _{kualitas} jika diberikan)
  */
 export function buildFileName(
   videoCode: string,
   quality: string | null,
   format: "mp4" | "mp3" | "jpg",
   duplicateIndex?: number,
-  platform: "tiktok" | "instagram" = "tiktok",
+  platform: "tiktok" | "instagram" | "x" = "tiktok",
   slideIndex?: number | null
 ): string {
   const safeCode =
@@ -164,11 +164,11 @@ export function buildFileName(
     return `${platform}_${safeCode}_slide${slideIndex}${suffix}.${ext}`;
   }
 
-  if (platform === "instagram") {
+  if (platform === "instagram" || platform === "x") {
     const safeQuality = quality
       ? `_${quality.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 20)}`
       : "";
-    return `instagram_${safeCode}${safeQuality}${suffix}.${ext}`;
+    return `${platform}_${safeCode}${safeQuality}${suffix}.${ext}`;
   }
 
   const rawQuality =

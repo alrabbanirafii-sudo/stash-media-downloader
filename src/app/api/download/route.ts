@@ -206,7 +206,11 @@ export async function GET(request: Request): Promise<Response> {
   const rawUrl = searchParams.get("url") ?? "";
   const rawPlatform = (searchParams.get("platform") ?? "tiktok").toLowerCase();
   const preferredPlatform: DownloadPlatform =
-    rawPlatform === "instagram" ? "instagram" : "tiktok";
+    rawPlatform === "instagram"
+      ? "instagram"
+      : rawPlatform === "x"
+        ? "x"
+        : "tiktok";
   const rawFormat = (searchParams.get("format") ?? "mp4").toLowerCase();
   const rawQuality = searchParams.get("quality");
   const rawDup = searchParams.get("dup");
@@ -231,7 +235,11 @@ export async function GET(request: Request): Promise<Response> {
   const format = rawFormat as DownloadFormat;
 
   let quality: VideoQuality | null = null;
-  if (format === "mp4" && detected.platform === "tiktok") {
+  const shouldParseQuality =
+    format === "mp4" &&
+    (detected.platform === "tiktok" ||
+      (detected.platform === "x" && !rawItem && Boolean(rawQuality)));
+  if (shouldParseQuality) {
     const candidate = (rawQuality ?? "720p") as VideoQuality;
     if (!VALID_QUALITIES.has(candidate)) {
       return jsonError(

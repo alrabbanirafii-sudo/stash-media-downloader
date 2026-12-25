@@ -6,6 +6,7 @@ import {
   type InstagramInputKind,
 } from "./instagram";
 import { isAllowedTikTokHost, parseTikTokUrl } from "./tiktok";
+import { isAllowedXHost, parseXInput, type XInputKind } from "./x";
 
 export type DetectedPlatformInput =
   | {
@@ -23,6 +24,14 @@ export type DetectedPlatformInput =
       isShortLink: boolean;
       normalizedUrl: string;
       igKind: InstagramInputKind;
+    }
+  | {
+      ok: true;
+      platform: "x";
+      videoCode: string;
+      isShortLink: boolean;
+      normalizedUrl: string;
+      xKind: XInputKind;
     }
   | {
       ok: false;
@@ -60,7 +69,7 @@ export function detectPlatformInput(
     return {
       ok: false,
       code: "EMPTY_URL",
-      message: "Tempel link TikTok atau Instagram dulu.",
+      message: "Tempel link TikTok, Instagram, atau X dulu.",
     };
   }
 
@@ -90,6 +99,18 @@ export function detectPlatformInput(
     };
   }
 
+  const xResult = parseXInput(trimmed);
+  if (xResult.ok) {
+    return {
+      ok: true,
+      platform: "x",
+      videoCode: xResult.tweetId,
+      isShortLink: xResult.isShortLink,
+      normalizedUrl: xResult.normalizedUrl,
+      xKind: xResult.kind,
+    };
+  }
+
   const candidates = extractCandidateUrls(trimmed);
   if (candidates.some((u) => isAllowedTikTokHost(u.hostname))) {
     return tiktokResult;
@@ -97,10 +118,13 @@ export function detectPlatformInput(
   if (candidates.some((u) => isAllowedInstagramHost(u.hostname))) {
     return instagramResult;
   }
+  if (candidates.some((u) => isAllowedXHost(u.hostname))) {
+    return xResult;
+  }
 
   return {
     ok: false,
     code: "INVALID_URL",
-    message: "Link tidak didukung. Gunakan link TikTok atau Instagram publik.",
+    message: "Link tidak didukung. Gunakan link TikTok, Instagram, atau X publik.",
   };
 }

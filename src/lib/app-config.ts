@@ -1,9 +1,9 @@
-export type Platform = "tiktok" | "instagram";
+export type Platform = "tiktok" | "instagram" | "x";
 
 export const APP_NAME = "Stash";
 export const APP_SHORT_NAME = "Stash";
 export const APP_DESCRIPTION =
-  "Simpan video & foto TikTok dan Instagram tanpa watermark dan tanpa iklan.";
+  "Simpan video & foto TikTok, Instagram, dan X tanpa watermark dan tanpa iklan.";
 
 export interface PlatformUiConfig {
   id: Platform;
@@ -11,7 +11,7 @@ export interface PlatformUiConfig {
   emptyHistoryText: string;
 }
 
-export const PLATFORM_ORDER: readonly Platform[] = ["tiktok", "instagram"];
+export const PLATFORM_ORDER: readonly Platform[] = ["tiktok", "instagram", "x"];
 
 export const PLATFORM_CONFIG: Record<Platform, PlatformUiConfig> = {
   tiktok: {
@@ -23,5 +23,10 @@ export const PLATFORM_CONFIG: Record<Platform, PlatformUiConfig> = {
     id: "instagram",
     label: "Instagram",
     emptyHistoryText: "Belum ada riwayat Instagram.",
+  },
+  x: {
+    id: "x",
+    label: "X",
+    emptyHistoryText: "Belum ada riwayat X.",
   },
 };

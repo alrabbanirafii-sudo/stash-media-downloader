@@ -298,7 +298,11 @@ export function HistoryList({
         <ul className="space-y-2.5">
           {items.map((item) => {
             const itemPlatform: Platform =
-              item.platform === "instagram" ? "instagram" : "tiktok";
+              item.platform === "instagram"
+                ? "instagram"
+                : item.platform === "x"
+                  ? "x"
+                  : "tiktok";
             const baseSpec =
               item.format === "mp3"
                 ? "MP3"

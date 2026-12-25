@@ -65,5 +65,11 @@ describe("format utils", () => {
     expect(buildFileName("CmUv48DLvxd", null, "mp4", 2, "instagram", 3)).toBe(
       "instagram_CmUv48DLvxd_slide3 (2).mp4"
     );
+    expect(
+      buildFileName("1732824684683784516", "1080p", "mp4", undefined, "x")
+    ).toBe("x_1732824684683784516_1080p.mp4");
+    expect(
+      buildFileName("1732824684683784516", null, "mp4", 2, "x", 2)
+    ).toBe("x_1732824684683784516_slide2 (2).mp4");
   });
 });

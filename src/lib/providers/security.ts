@@ -16,14 +16,19 @@ const ALLOWED_TIKTOK_MEDIA_SUFFIXES = [
 
 const ALLOWED_INSTAGRAM_MEDIA_SUFFIXES = ["cdninstagram.com", "fbcdn.net"];
 
+const ALLOWED_X_IMAGE_SUFFIXES = ["pbs.twimg.com"];
+const ALLOWED_X_MEDIA_SUFFIXES = ["video.twimg.com", "pbs.twimg.com"];
+
 const ALL_ALLOWED_MEDIA_SUFFIXES = [
   ...ALLOWED_TIKTOK_MEDIA_SUFFIXES,
   ...ALLOWED_INSTAGRAM_MEDIA_SUFFIXES,
+  ...ALLOWED_X_MEDIA_SUFFIXES,
 ];
 
 const ALLOWED_IMAGE_PROXY_SUFFIXES = [
   ...ALLOWED_INSTAGRAM_MEDIA_SUFFIXES,
   ...ALLOWED_TIKTOK_IMAGE_SUFFIXES,
+  ...ALLOWED_X_IMAGE_SUFFIXES,
 ];
 
 export const ALLOWED_IMAGE_MIME_TYPES = new Set([
@@ -154,6 +159,15 @@ export function isInstagramMediaUrl(urlString: string): boolean {
   }
 }
 
+export function isXMediaUrl(urlString: string): boolean {
+  try {
+    const host = normalizeHostname(new URL(urlString).hostname);
+    return ALLOWED_X_MEDIA_SUFFIXES.some((suffix) => matchesSuffix(host, suffix));
+  } catch {
+    return false;
+  }
+}
+
 export function needsImageProxy(urlString: string): boolean {
   return isInstagramMediaUrl(urlString);
 }
@@ -179,6 +193,9 @@ export function toDisplayThumbnailUrl(
 }
 
 export function getMediaReferer(urlString: string): string {
+  if (isXMediaUrl(urlString)) {
+    return "https://x.com/";
+  }
   return isInstagramMediaUrl(urlString)
     ? "https://www.instagram.com/"
     : "https://www.tiktok.com/";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PLATFORM_CONFIG } from "@/lib/app-config";
 import type { DownloadFormat, VideoQuality } from "@/lib/db";
 import { formatDuration, formatFileSize } from "@/lib/format";
 import type { VideoInfo } from "@/types/video";
@@ -81,9 +82,14 @@ export function PreviewCard({
             {video.creatorName}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-            <span className="inline-flex items-center rounded-chip bg-surface-subtle px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-ink">
-              {formatDuration(video.durationSeconds)}
+            <span className="inline-flex items-center rounded-chip bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-ink">
+              {PLATFORM_CONFIG[video.platform].label}
             </span>
+            {video.durationSeconds > 0 && (
+              <span className="inline-flex items-center rounded-chip bg-surface-subtle px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-ink">
+                {formatDuration(video.durationSeconds)}
+              </span>
+            )}
             <span className="font-mono text-[11px] text-ink-muted">
               {video.videoCode}
             </span>
@@ -91,13 +97,21 @@ export function PreviewCard({
         </div>
       </div>
 
+      {video.notice && (
+        <p className="mt-3 rounded-chip border border-warning-border/40 bg-warning-bg px-3 py-2 text-xs leading-relaxed text-warning">
+          {video.notice}
+        </p>
+      )}
+
       <div className="mt-4 space-y-3 border-t border-border pt-4">
-        <FormatSelector
-          value={format}
-          onChange={onFormatChange}
-          mp3Available={Boolean(mp3Option?.available)}
-          disabled={disabled}
-        />
+        {mp3Option && (
+          <FormatSelector
+            value={format}
+            onChange={onFormatChange}
+            mp3Available={Boolean(mp3Option.available)}
+            disabled={disabled}
+          />
+        )}
 
         {format === "mp4" && (
           <QualitySelector
@@ -105,6 +119,7 @@ export function PreviewCard({
             selectedQuality={selectedQuality}
             onSelect={onQualityChange}
             disabled={disabled}
+            platform={video.platform}
           />
         )}
 
@@ -118,7 +133,7 @@ export function PreviewCard({
           </p>
         )}
 
-        {format === "mp4" && selectedQuality === "1080p" && (
+        {video.platform === "tiktok" && format === "mp4" && selectedQuality === "1080p" && (
           <p className="rounded-chip border border-border bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-ink-muted">
             Catatan: 1080p dari TikTok sering memakai format HEVC. Jika Windows
             Media Player tidak bisa memutar, buka lewat VLC/Chrome atau pilih

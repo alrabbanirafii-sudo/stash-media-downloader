@@ -111,11 +111,11 @@ describe("detectPlatformInput", () => {
     expect(yt.ok).toBe(false);
     if (!yt.ok) {
       expect(yt.code).toBe("INVALID_URL");
-      expect(yt.message).toContain("TikTok atau Instagram");
+      expect(yt.message).toContain("TikTok, Instagram, atau X");
     }
 
-    const xUrl = detectPlatformInput("https://x.com/nasa/status/123456");
-    expect(xUrl.ok).toBe(false);
+    const fbUrl = detectPlatformInput("https://www.facebook.com/watch/?v=123456");
+    expect(fbUrl.ok).toBe(false);
 
     const igStory = detectPlatformInput(
       "https://www.instagram.com/stories/nasa/123456/"

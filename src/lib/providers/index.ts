@@ -12,6 +12,7 @@ import {
   isAllowedImageProxyHost,
   isAllowedMediaHost,
   isPrivateOrLocalHost,
+  isXMediaUrl,
   needsImageProxy,
   toDisplayThumbnailUrl,
 } from "./security";
@@ -21,6 +22,7 @@ import {
   resolveTikTokStream,
 } from "./tiktok";
 import type { ResolvedDownloadStream } from "./types";
+import { getPublicXInfo, resolveXStream } from "./x";
 
 export {
   ALLOWED_IMAGE_MIME_TYPES,
@@ -32,6 +34,7 @@ export {
   isAllowedImageProxyHost,
   isAllowedMediaHost,
   isPrivateOrLocalHost,
+  isXMediaUrl,
   needsImageProxy,
   toDisplayThumbnailUrl,
 };
@@ -54,6 +57,15 @@ export async function getPublicMediaInfo(
       detected.videoCode,
       detected.isShortLink,
       detected.igKind
+    );
+  }
+
+  if (detected.platform === "x") {
+    return getPublicXInfo(
+      detected.normalizedUrl,
+      detected.videoCode,
+      detected.isShortLink,
+      detected.xKind
     );
   }
 
@@ -85,6 +97,18 @@ export async function resolvePlatformMediaStream(
       detected.igKind,
       slideIndex,
       format
+    );
+  }
+
+  if (detected.platform === "x") {
+    return resolveXStream(
+      detected.normalizedUrl,
+      detected.videoCode,
+      detected.isShortLink,
+      detected.xKind,
+      format,
+      quality,
+      slideIndex
     );
   }
 

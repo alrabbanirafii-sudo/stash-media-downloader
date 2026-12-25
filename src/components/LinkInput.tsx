@@ -103,7 +103,7 @@ export function LinkInput({
       const trimmed = text.trim();
       if (!trimmed) {
         setClipboardNotice(
-          "Clipboard kosong. Salin link TikTok atau Instagram dulu."
+          "Clipboard kosong. Salin link TikTok, Instagram, atau X dulu."
         );
         inputRef.current?.focus();
         return;
@@ -188,7 +188,7 @@ export function LinkInput({
           value={value}
           onChange={(e) => handleChange(e.target.value)}
           onPaste={handlePaste}
-          placeholder="Tempel link TikTok atau Instagram"
+          placeholder="Tempel link TikTok, Instagram, atau X"
           aria-invalid={Boolean(displayedError)}
           aria-describedby={displayedError ? errorId : undefined}
           className={`min-h-12 w-full rounded-control border bg-surface pl-3.5 text-sm text-ink placeholder:text-ink-muted/80 transition-colors sm:text-base ${

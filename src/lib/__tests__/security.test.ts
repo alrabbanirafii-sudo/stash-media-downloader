@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   createByteLimitedStream,
+  getMediaReferer,
   isAllowedImageProxyHost,
   isAllowedMediaHost,
   isPrivateOrLocalHost,
+  isXMediaUrl,
   toDisplayThumbnailUrl,
 } from "../providers/security";
 
@@ -106,6 +108,22 @@ describe("providers/security", () => {
       expect(
         isAllowedMediaHost("https://127.0.0.1/v.mp4", "127.0.0.1")
       ).toBe(false);
+    });
+
+    it("mengizinkan CDN resmi X dan mengatur referer X", () => {
+      const videoUrl =
+        "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/1280x720/a.mp4";
+      const thumbUrl =
+        "https://pbs.twimg.com/ext_tw_video_thumb/1732820284301058052/pu/img/a.jpg";
+
+      expect(isAllowedMediaHost(videoUrl)).toBe(true);
+      expect(isAllowedMediaHost(thumbUrl)).toBe(true);
+      expect(isAllowedImageProxyHost(thumbUrl)).toBe(true);
+      expect(isAllowedImageProxyHost(videoUrl)).toBe(false);
+      expect(isXMediaUrl(videoUrl)).toBe(true);
+      expect(isXMediaUrl(thumbUrl)).toBe(true);
+      expect(getMediaReferer(videoUrl)).toBe("https://x.com/");
+      expect(getMediaReferer(thumbUrl)).toBe("https://x.com/");
     });
   });
 

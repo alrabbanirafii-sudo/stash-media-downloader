@@ -141,6 +141,11 @@ export function DownloaderApp() {
         );
         setSelectedQuality(picked.quality);
         setQualityFallbackNotice(picked.notice);
+      } else if (result.data.platform === "x" && result.data.slides.length === 0) {
+        const picked = pickInitialQuality("1080p", result.data.options);
+        setFormat("mp4");
+        setSelectedQuality(picked.quality);
+        setQualityFallbackNotice(null);
       }
     });
 
@@ -196,6 +201,11 @@ export function DownloaderApp() {
       const picked = pickInitialQuality(defaultQuality, result.data.options);
       setSelectedQuality(picked.quality);
       setQualityFallbackNotice(picked.notice);
+    } else if (result.data.platform === "x" && result.data.slides.length === 0) {
+      const picked = pickInitialQuality("1080p", result.data.options);
+      setFormat("mp4");
+      setSelectedQuality(picked.quality);
+      setQualityFallbackNotice(null);
     }
   }
 
@@ -267,7 +277,11 @@ export function DownloaderApp() {
 
   function handleRedownload(item: DownloadRecord) {
     const itemPlatform: Platform =
-      item.platform === "instagram" ? "instagram" : "tiktok";
+      item.platform === "instagram"
+        ? "instagram"
+        : item.platform === "x"
+          ? "x"
+          : "tiktok";
     setLastRedownload(item);
     setLastPlatform(itemPlatform);
     setUrlInput(item.sourceUrl);
@@ -326,8 +340,10 @@ export function DownloaderApp() {
   const canDownload = Boolean(
     video && findOption(video, format, selectedQuality)
   );
-  const isClassicTikTokVideo = Boolean(
-    video && video.platform === "tiktok" && video.slides.length === 0
+  const isQualityPickerVideo = Boolean(
+    video &&
+      video.slides.length === 0 &&
+      (video.platform === "tiktok" || video.platform === "x")
   );
 
   return (
@@ -343,7 +359,7 @@ export function DownloaderApp() {
           <ThemeToggle />
         </div>
         <p className="mt-2 text-sm text-ink-muted">
-          Simpan video & foto TikTok dan Instagram.
+          Simpan video & foto TikTok, Instagram, dan X.
         </p>
       </header>
 
@@ -414,7 +430,7 @@ export function DownloaderApp() {
           </div>
         )}
 
-        {!loading && !fetchError && video && isClassicTikTokVideo && (
+        {!loading && !fetchError && video && isQualityPickerVideo && (
           <PreviewCard
             video={video}
             format={format}
@@ -451,7 +467,7 @@ export function DownloaderApp() {
           </PreviewCard>
         )}
 
-        {!loading && !fetchError && video && !isClassicTikTokVideo && (
+        {!loading && !fetchError && video && !isQualityPickerVideo && (
           <MediaSlideCard
             media={video}
             status={download.status}

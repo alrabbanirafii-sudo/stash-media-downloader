@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { BatchProgress, DownloadUiState } from "@/hooks/useDownload";
+import { PLATFORM_CONFIG } from "@/lib/app-config";
 import { formatDuration, formatFileSize } from "@/lib/format";
 import type { MediaSlide, VideoInfo } from "@/types/video";
 import { ErrorMessage } from "./ErrorMessage";
@@ -100,7 +101,7 @@ export function MediaSlideCard({
   );
   const isSingle = media.slides.length === 1;
   const singleSlide = isSingle ? media.slides[0] : null;
-  const platformLabel = media.platform === "instagram" ? "Instagram" : "TikTok";
+  const platformLabel = PLATFORM_CONFIG[media.platform].label;
 
   return (
     <section

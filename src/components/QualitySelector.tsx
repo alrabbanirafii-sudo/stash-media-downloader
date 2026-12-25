@@ -1,5 +1,6 @@
 "use client";
 
+import type { Platform } from "@/lib/app-config";
 import type { VideoQuality } from "@/lib/db";
 import { formatFileSize } from "@/lib/format";
 import type { VideoOption } from "@/types/video";
@@ -9,6 +10,7 @@ interface QualitySelectorProps {
   selectedQuality: VideoQuality | null;
   onSelect: (quality: VideoQuality) => void;
   disabled?: boolean;
+  platform?: Platform;
 }
 
 const ORDERED_QUALITIES: readonly VideoQuality[] = [
@@ -23,6 +25,7 @@ export function QualitySelector({
   selectedQuality,
   onSelect,
   disabled = false,
+  platform = "tiktok",
 }: QualitySelectorProps) {
   const byQuality = new Map<VideoQuality, VideoOption>();
   for (const option of options) {
@@ -89,12 +92,18 @@ export function QualitySelector({
                       ? "Dipilih, H.264"
                       : "Semua perangkat"
                     : quality === "1080p"
-                      ? isSelected
-                        ? "Dipilih, HD (HEVC)"
-                        : "HD (bisa HEVC)"
+                      ? platform === "x"
+                        ? isSelected
+                          ? "Dipilih, HD (H.264)"
+                          : "HD (H.264)"
+                        : isSelected
+                          ? "Dipilih, HD (HEVC)"
+                          : "HD (bisa HEVC)"
                       : isSelected
                         ? "Dipilih"
-                        : "Tanpa watermark"}
+                        : platform === "x"
+                          ? "Hemat kuota"
+                          : "Tanpa watermark"}
                 </span>
               ) : (
                 <span className="mt-0.5 text-[11px] leading-tight text-ink-muted">
