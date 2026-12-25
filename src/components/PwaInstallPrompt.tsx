@@ -72,8 +72,8 @@ export function PwaInstallPrompt() {
           Pasang Stash di HP Android
         </p>
         <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">
-          Buka layar penuh dan terima tombol Bagikan langsung dari TikTok atau
-          Instagram.
+          Buka layar penuh dan terima tombol Bagikan langsung dari TikTok,
+          Instagram, atau X.
         </p>
       </div>
 

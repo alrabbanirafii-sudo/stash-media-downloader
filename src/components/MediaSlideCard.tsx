@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { BatchProgress, DownloadUiState } from "@/hooks/useDownload";
 import { PLATFORM_CONFIG } from "@/lib/app-config";
-import { formatDuration, formatFileSize } from "@/lib/format";
+import { formatDuration } from "@/lib/format";
 import type { MediaSlide, VideoInfo } from "@/types/video";
 import { ErrorMessage } from "./ErrorMessage";
 import {
@@ -163,16 +163,6 @@ export function MediaSlideCard({
       <div className="mt-4 space-y-3 border-t border-border pt-4">
         {isSingle && singleSlide && (
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2 rounded-chip bg-surface-subtle px-3 py-2 text-xs">
-              <span className="font-medium text-ink-muted">Pilihan unduhan</span>
-              <span className="font-mono font-medium tabular-nums text-ink">
-                {singleSlide.format.toUpperCase()}
-                {singleSlide.estimatedSizeBytes
-                  ? `, ${formatFileSize(singleSlide.estimatedSizeBytes)}`
-                  : ""}
-              </span>
-            </div>
-
             {isDownloading ? (
               <div className="flex gap-2">
                 <button

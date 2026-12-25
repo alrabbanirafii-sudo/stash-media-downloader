@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { PLATFORM_CONFIG } from "@/lib/app-config";
 import type { DownloadFormat, VideoQuality } from "@/lib/db";
-import { formatDuration, formatFileSize } from "@/lib/format";
+import { formatDuration } from "@/lib/format";
 import type { VideoInfo } from "@/types/video";
 import { FormatSelector } from "./FormatSelector";
 import { QualitySelector } from "./QualitySelector";
@@ -35,19 +35,6 @@ export function PreviewCard({
   const [imgFailed, setImgFailed] = useState(false);
 
   const mp3Option = video.options.find((opt) => opt.format === "mp3");
-  const mp4Option = video.options.find(
-    (opt) => opt.format === "mp4" && opt.quality === selectedQuality
-  );
-  const activeOption = format === "mp3" ? mp3Option : mp4Option;
-
-  const summarySize = activeOption?.estimatedSizeBytes
-    ? formatFileSize(activeOption.estimatedSizeBytes)
-    : "ukuran menyesuaikan sumber";
-
-  const summaryText =
-    format === "mp3"
-      ? `MP3 Audio, ${summarySize}`
-      : `MP4 ${selectedQuality ?? "-"}, ${summarySize}`;
 
   return (
     <section
@@ -90,9 +77,6 @@ export function PreviewCard({
                 {formatDuration(video.durationSeconds)}
               </span>
             )}
-            <span className="font-mono text-[11px] text-ink-muted">
-              {video.videoCode}
-            </span>
           </div>
         </div>
       </div>
@@ -140,13 +124,6 @@ export function PreviewCard({
             720p.
           </p>
         )}
-
-        <div className="flex items-center justify-between gap-2 rounded-chip bg-surface-subtle px-3 py-2 text-xs">
-          <span className="font-medium text-ink-muted">Pilihan unduhan</span>
-          <span className="font-mono font-medium tabular-nums text-ink">
-            {summaryText}
-          </span>
-        </div>
 
         {children}
       </div>
