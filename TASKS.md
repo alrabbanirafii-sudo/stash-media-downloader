@@ -2,7 +2,7 @@
 
 - Stack: Next.js App Router + Tailwind CSS v4 + Server Actions + IndexedDB (riwayat unduhan lokal di perangkat)
 - Total Task: 12
-- Selesai: 6
+- Selesai: 7
 
 ## Fase 1: Fondasi Proyek & Skema Data
 
@@ -309,7 +309,7 @@ Konteks File Referensi:
 
 ## Fase 3: Antarmuka & Alur Utama
 
-### [ ] T-07: Halaman utama: input link, tempel clipboard, dan kartu pratinjau
+### [x] T-07: Halaman utama: input link, tempel clipboard, dan kartu pratinjau
 
 - **Kompleksitas:** HIGH
 - **Rekomendasi Model:** Balanced / UI Specialist Tier (Gemini Neon High / Pro, Claude Sonnet)
