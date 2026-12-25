@@ -2,7 +2,7 @@
 
 - Stack: Next.js App Router + Tailwind CSS v4 + Server Actions + IndexedDB (riwayat unduhan lokal di perangkat)
 - Total Task: 12
-- Selesai: 3
+- Selesai: 4
 
 ## Fase 1: Fondasi Proyek & Skema Data
 
@@ -166,7 +166,7 @@ Konteks File Referensi:
 
 ## Fase 2: Logika Inti Server
 
-### [ ] T-04: Server Action getVideoInfo di actions.ts
+### [x] T-04: Server Action getVideoInfo di actions.ts
 
 - **Kompleksitas:** HIGH
 - **Rekomendasi Model:** High / XHigh Reasoning Tier (Gemini Hydrogen XHigh / Pro High, Claude Opus / Sonnet Thinking, o3 / o4-mini)
