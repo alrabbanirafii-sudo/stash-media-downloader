@@ -711,6 +711,105 @@ function buildResultFromMobileItems(
   };
 }
 
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#(?:x27|39);/gi, "'")
+    .replace(/&#(\d+);/g, (_, num: string) => {
+      const code = Number(num);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _;
+    });
+}
+
+function buildResultFromEmbedHtml(
+  html: string,
+  shortcode: string,
+  normalizedUrl: string
+): ProviderResolveResult | null {
+  if (
+    /may have been removed/i.test(html) ||
+    html.includes("EmbedBroken") ||
+    html.includes("BrokenMedia")
+  ) {
+    return null;
+  }
+
+  const rawImgSrc =
+    html.match(/<img[^>]*class="[^"]*EmbeddedMediaImage[^"]*"[^>]*src="([^"]+)"/i)?.[1] ??
+    html.match(/<img[^>]*src="([^"]+)"[^>]*class="[^"]*EmbeddedMediaImage[^"]*"/i)?.[1];
+  if (!rawImgSrc) return null;
+
+  const imgUrl = decodeHtmlEntities(rawImgSrc).trim();
+  if (!isAllowedMediaHost(imgUrl)) return null;
+
+  const rawUsername =
+    html.match(/class="UsernameText"[^>]*>([^<]+)</i)?.[1]?.trim() ?? "";
+  const cleanHandle = decodeHtmlEntities(rawUsername).replace(/^@/, "").trim();
+  const creatorName = cleanHandle ? `@${cleanHandle}` : "@instagram";
+
+  const rawCaptionBlock =
+    html.match(/class="Caption"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? "";
+  let caption = decodeHtmlEntities(
+    rawCaptionBlock.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+  );
+  if (cleanHandle && caption.toLowerCase().startsWith(cleanHandle.toLowerCase())) {
+    caption = caption.slice(cleanHandle.length).trim();
+  }
+
+  const thumbnail = toDisplayThumbnailUrl(imgUrl);
+  const streamMap = new Map<string, ResolvedStreamEntry>();
+  streamMap.set("slide-1", {
+    url: imgUrl,
+    contentType: "image/jpeg",
+    format: "jpg",
+    referer: IG_REFERER,
+  });
+
+  return {
+    ok: true,
+    isMock: false,
+    info: {
+      platform: "instagram",
+      kind: "photo",
+      videoCode: shortcode,
+      normalizedUrl,
+      title: caption || `Foto Instagram ${shortcode}`,
+      creatorName,
+      thumbnail,
+      durationSeconds: 0,
+      options: [
+        {
+          id: "slide-1",
+          format: "jpg",
+          quality: null,
+          label: "Foto JPG (Kualitas Asli)",
+          available: true,
+          unavailableReason: null,
+          estimatedSizeBytes: null,
+        },
+      ],
+      slides: [
+        {
+          index: 1,
+          type: "photo",
+          thumbnail,
+          format: "jpg",
+          label: "Foto JPG",
+          estimatedSizeBytes: null,
+        },
+      ],
+    },
+    streamMap,
+  };
+}
+
 async function fetchEmbedPost(
   shortcode: string,
   normalizedUrl: string
@@ -729,20 +828,31 @@ async function fetchEmbedPost(
 
     const html = await response.text();
     const initMatch = html.match(/"init",\[\],\[(.*?)\]\],/);
-    if (!initMatch?.[1]) return null;
+    if (initMatch?.[1]) {
+      try {
+        const outer = JSON.parse(initMatch[1]) as { contextJSON?: string | null };
+        if (outer?.contextJSON) {
+          const context = JSON.parse(outer.contextJSON) as {
+            gql_data?: {
+              shortcode_media?: EmbedShortcodeMedia;
+            };
+          };
+          const media = context?.gql_data?.shortcode_media;
+          if (media) {
+            const fromContext = buildResultFromEmbedMedia(
+              media,
+              shortcode,
+              normalizedUrl
+            );
+            if (fromContext) return fromContext;
+          }
+        }
+      } catch {
+        // Lanjut ke pembacaan fallback HTML embed di bawah.
+      }
+    }
 
-    const outer = JSON.parse(initMatch[1]) as { contextJSON?: string };
-    if (!outer?.contextJSON) return null;
-
-    const context = JSON.parse(outer.contextJSON) as {
-      gql_data?: {
-        shortcode_media?: EmbedShortcodeMedia;
-      };
-    };
-    const media = context?.gql_data?.shortcode_media;
-    if (!media) return null;
-
-    return buildResultFromEmbedMedia(media, shortcode, normalizedUrl);
+    return buildResultFromEmbedHtml(html, shortcode, normalizedUrl);
   } catch {
     return null;
   }
@@ -1049,11 +1159,11 @@ export async function resolveInstagramStream(
     return result;
   }
 
-  const targetIndex =
-    typeof slideIndex === "number" && slideIndex >= 1 ? slideIndex : 1;
-  const entry =
-    result.streamMap.get(`slide-${targetIndex}`) ??
-    result.streamMap.values().next().value;
+  const hasExplicitSlide = typeof slideIndex === "number" && slideIndex >= 1;
+  const targetIndex = hasExplicitSlide ? slideIndex : 1;
+  const entry = hasExplicitSlide
+    ? result.streamMap.get(`slide-${targetIndex}`)
+    : (result.streamMap.get("slide-1") ?? result.streamMap.values().next().value);
 
   if (!entry) {
     return {
