@@ -698,6 +698,7 @@ async function fetchTikWmMetadata(
       durationSeconds,
       options,
       slides: [],
+      ...(safePlayUrl ? { previewVideoUrl: safePlayUrl } : {}),
     },
     streamMap,
   };

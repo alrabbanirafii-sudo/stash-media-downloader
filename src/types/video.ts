@@ -24,6 +24,7 @@ export interface MediaSlide {
   label: string;
   durationSeconds?: number;
   estimatedSizeBytes: number | null;
+  previewVideoUrl?: string;
 }
 
 export interface VideoInfo {
@@ -38,6 +39,7 @@ export interface VideoInfo {
   options: VideoOption[];
   slides: MediaSlide[];
   notice?: string;
+  previewVideoUrl?: string;
 }
 
 export type MediaInfo = VideoInfo;

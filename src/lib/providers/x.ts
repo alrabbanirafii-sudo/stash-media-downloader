@@ -401,6 +401,16 @@ function pickBestVideoUrlFromBuckets(
   return null;
 }
 
+function pickLightestVideoUrlFromBuckets(
+  buckets: Map<VideoQuality, { url: string; bitrate: number }>
+): string | null {
+  for (const quality of ["360p", "540p", "720p", "1080p"] as const) {
+    const entry = buckets.get(quality);
+    if (entry) return entry.url;
+  }
+  return null;
+}
+
 function getFxMediaList(tweet?: FxTweet | null): FxMediaItem[] {
   if (!tweet?.media) return [];
   if (Array.isArray(tweet.media.all) && tweet.media.all.length > 0) {
@@ -614,6 +624,7 @@ async function fetchFxTwitter(
     }
 
     const thumb = item.thumbnail_url ? toDisplayThumbnailUrl(item.thumbnail_url) : "";
+    const previewVideoUrl = pickLightestVideoUrlFromBuckets(buckets) ?? undefined;
     const durationSeconds =
       typeof item.duration === "number" && item.duration > 0
         ? Math.round(item.duration)
@@ -636,6 +647,7 @@ async function fetchFxTwitter(
           options,
           slides: [],
           ...(notice ? { notice } : {}),
+          ...(previewVideoUrl ? { previewVideoUrl } : {}),
         },
         streamMap,
       },
@@ -652,6 +664,7 @@ async function fetchFxTwitter(
       const buckets = collectFxVideoQualities(item);
       const bestUrl = pickBestVideoUrlFromBuckets(buckets);
       if (!bestUrl) continue;
+      const previewUrl = pickLightestVideoUrlFromBuckets(buckets) ?? bestUrl;
 
       const idx = slides.length + 1;
       const thumb = item.thumbnail_url
@@ -679,6 +692,7 @@ async function fetchFxTwitter(
             ? Math.round(item.duration)
             : undefined,
         estimatedSizeBytes: null,
+        previewVideoUrl: previewUrl,
       });
       continue;
     }
@@ -755,6 +769,9 @@ async function fetchFxTwitter(
             : [],
         slides,
         ...(notice ? { notice } : {}),
+        ...(slides.length === 1 && slides[0].previewVideoUrl
+          ? { previewVideoUrl: slides[0].previewVideoUrl }
+          : {}),
       },
       streamMap,
     },
@@ -890,6 +907,7 @@ async function fetchVxTwitter(
           ],
           slides: [],
           ...(notice ? { notice } : {}),
+          previewVideoUrl: url,
         },
         streamMap,
       };
@@ -932,6 +950,7 @@ async function fetchVxTwitter(
             ? Math.round(item.duration_millis / 1000)
             : undefined,
         estimatedSizeBytes: null,
+        ...(isVideoOrGif ? { previewVideoUrl: url } : {}),
       });
     }
 
@@ -971,6 +990,9 @@ async function fetchVxTwitter(
             : [],
         slides,
         ...(notice ? { notice } : {}),
+        ...(slides.length === 1 && slides[0].previewVideoUrl
+          ? { previewVideoUrl: slides[0].previewVideoUrl }
+          : {}),
       },
       streamMap,
     };

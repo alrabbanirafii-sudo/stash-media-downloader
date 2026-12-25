@@ -432,6 +432,7 @@ export function DownloaderApp() {
 
         {!loading && !fetchError && video && isQualityPickerVideo && (
           <PreviewCard
+            key={`${video.platform}-${video.videoCode}`}
             video={video}
             format={format}
             selectedQuality={selectedQuality}
@@ -469,6 +470,7 @@ export function DownloaderApp() {
 
         {!loading && !fetchError && video && !isQualityPickerVideo && (
           <MediaSlideCard
+            key={`${video.platform}-${video.videoCode}`}
             media={video}
             status={download.status}
             activeSlideIndex={download.activeSlideIndex}

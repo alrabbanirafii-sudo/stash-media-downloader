@@ -10,7 +10,7 @@ const cspDirectives = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self' blob:",
-  "media-src 'self' blob:",
+  "media-src 'self' blob: https:",
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
@@ -38,7 +38,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Referrer-Policy",
-            value: "strict-origin-when-cross-origin",
+            value: "no-referrer",
           },
           {
             key: "Permissions-Policy",

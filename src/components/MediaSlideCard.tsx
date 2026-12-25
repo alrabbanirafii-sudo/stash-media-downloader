@@ -13,6 +13,7 @@ import {
   DownloadIcon,
   ImageIcon,
   LayersIcon,
+  PlayIcon,
   VideoIcon,
 } from "./Icons";
 
@@ -43,41 +44,59 @@ function SlideThumbnail({
   alt,
   type,
   compact = false,
+  onPlayPreview,
 }: {
   src: string;
   alt: string;
   type: "video" | "photo";
   compact?: boolean;
+  onPlayPreview?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const frameClass = `relative w-full overflow-hidden rounded-chip border border-border bg-surface-subtle ${
+    compact ? "aspect-[4/5]" : "aspect-[4/5] max-w-[140px]"
+  }`;
 
-  return (
-    <div
-      className={`relative w-full overflow-hidden rounded-chip border border-border bg-surface-subtle ${
-        compact ? "aspect-[4/5]" : "aspect-[4/5] max-w-[140px]"
-      }`}
-    >
-      {src && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt={alt}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center text-ink-muted">
-          {type === "video" ? (
-            <VideoIcon className="h-6 w-6" />
-          ) : (
-            <ImageIcon className="h-6 w-6" />
-          )}
-        </div>
-      )}
-    </div>
-  );
+  const content =
+    src && !failed ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="h-full w-full object-cover"
+      />
+    ) : (
+      <div className="flex h-full w-full items-center justify-center text-ink-muted">
+        {type === "video" ? (
+          <VideoIcon className="h-6 w-6" />
+        ) : (
+          <ImageIcon className="h-6 w-6" />
+        )}
+      </div>
+    );
+
+  if (onPlayPreview) {
+    return (
+      <button
+        type="button"
+        onClick={onPlayPreview}
+        aria-label="Putar pratinjau video"
+        className={`group ${frameClass} transition-colors hover:border-accent`}
+      >
+        {content}
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover:bg-black/35">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white shadow-sm">
+            <PlayIcon className="ml-0.5 h-4 w-4" />
+          </span>
+        </span>
+      </button>
+    );
+  }
+
+  return <div className={frameClass}>{content}</div>;
 }
 
 export function MediaSlideCard({
@@ -94,6 +113,9 @@ export function MediaSlideCard({
   onCancel,
   onResetForNew,
 }: MediaSlideCardProps) {
+  const [previewSlide, setPreviewSlide] = useState<MediaSlide | null>(null);
+  const [videoError, setVideoError] = useState(false);
+
   const isDownloading = status === "downloading";
   const isBatchRunning = Boolean(batchProgress);
   const mp3Option = media.options.find(
@@ -102,6 +124,11 @@ export function MediaSlideCard({
   const isSingle = media.slides.length === 1;
   const singleSlide = isSingle ? media.slides[0] : null;
   const platformLabel = PLATFORM_CONFIG[media.platform].label;
+
+  function openSlidePreview(slide: MediaSlide) {
+    setVideoError(false);
+    setPreviewSlide((prev) => (prev?.index === slide.index ? null : slide));
+  }
 
   return (
     <section
@@ -115,6 +142,11 @@ export function MediaSlideCard({
               src={singleSlide.thumbnail}
               alt={`Thumbnail ${media.title}`}
               type={singleSlide.type}
+              onPlayPreview={
+                singleSlide.previewVideoUrl
+                  ? () => openSlidePreview(singleSlide)
+                  : undefined
+              }
             />
           </div>
         )}
@@ -147,6 +179,45 @@ export function MediaSlideCard({
           </div>
         </div>
       </div>
+
+      {previewSlide?.previewVideoUrl && (
+        <div className="mt-3 rounded-control border border-border bg-surface-subtle/50 p-2.5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-ink">
+              Pratinjau · {previewSlide.label}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setPreviewSlide(null);
+                setVideoError(false);
+              }}
+              className="inline-flex min-h-11 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+            >
+              <CloseIcon className="h-3.5 w-3.5" />
+              <span>Tutup</span>
+            </button>
+          </div>
+          {videoError ? (
+            <p className="rounded-chip border border-warning-border/40 bg-warning-bg px-3 py-2 text-xs leading-relaxed text-warning">
+              Pratinjau tidak bisa diputar di browser ini. Video tetap bisa
+              diunduh.
+            </p>
+          ) : (
+            <video
+              key={previewSlide.previewVideoUrl}
+              src={previewSlide.previewVideoUrl}
+              poster={previewSlide.thumbnail || undefined}
+              controls
+              playsInline
+              autoPlay
+              preload="metadata"
+              onError={() => setVideoError(true)}
+              className="max-h-[360px] w-full rounded-control bg-black object-contain"
+            />
+          )}
+        </div>
+      )}
 
       {media.notice && (
         <p className="mt-3 rounded-chip border border-warning-border/40 bg-warning-bg px-3 py-2 text-xs leading-relaxed text-warning">
@@ -299,6 +370,11 @@ export function MediaSlideCard({
                       alt={`${media.title} slide ${slide.index}`}
                       type={slide.type}
                       compact
+                      onPlayPreview={
+                        slide.previewVideoUrl
+                          ? () => openSlidePreview(slide)
+                          : undefined
+                      }
                     />
 
                     <div className="mt-2 flex items-center justify-between gap-1 text-[11px] font-medium text-ink-muted">

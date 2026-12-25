@@ -160,3 +160,19 @@ export function LayersIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function PlayIcon(props: IconProps) {
+  return (
+    <svg
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      stroke="none"
+      aria-hidden="true"
+      {...props}
+    >
+      <polygon points="7 4 20 12 7 20 7 4" />
+    </svg>
+  );
+}
