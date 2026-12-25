@@ -50,6 +50,7 @@ function statusFromErrorCode(code: AppErrorCode): number {
     case "REGION_RESTRICTED":
       return 403;
     case "VIDEO_NOT_FOUND":
+    case "VIDEO_UNAVAILABLE":
     case "EXPIRED_SHORT_LINK":
       return 404;
     case "RATE_LIMITED":

@@ -70,4 +70,23 @@ describe("parseTikTokUrl", () => {
       expect(profile.code).toBe("UNRECOGNIZED_PATH");
     }
   });
+
+  it("otomatis mengekstrak link TikTok dari teks yang bercampur caption", () => {
+    const withCaption = parseTikTokUrl(
+      "Keren banget resepnya! https://vt.tiktok.com/ZSabc123/ wajib coba."
+    );
+    expect(withCaption.ok).toBe(true);
+    if (withCaption.ok) {
+      expect(withCaption.videoCode).toBe("ZSabc123");
+      expect(withCaption.normalizedUrl).toBe("https://vt.tiktok.com/ZSabc123/");
+    }
+
+    const withOtherUrl = parseTikTokUrl(
+      "Lihat ini https://www.instagram.com/reel/xyz"
+    );
+    expect(withOtherUrl.ok).toBe(false);
+    if (!withOtherUrl.ok) {
+      expect(withOtherUrl.code).toBe("INVALID_URL");
+    }
+  });
 });

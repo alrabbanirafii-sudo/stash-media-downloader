@@ -49,10 +49,29 @@ export function parseTikTokUrl(input: string): ParseTikTokResult {
     };
   }
 
-  let parsed: URL;
+  let parsed: URL | null = null;
   try {
     parsed = new URL(trimmed);
   } catch {
+    const candidates = trimmed.match(/https?:\/\/[^\s"'<>]+/gi) ?? [];
+    for (const rawCandidate of candidates) {
+      const cleaned = rawCandidate.replace(/[.,)!?;:]+$/, "");
+      try {
+        const candidateUrl = new URL(cleaned);
+        if (isAllowedTikTokHost(candidateUrl.hostname)) {
+          parsed = candidateUrl;
+          break;
+        }
+        if (!parsed) {
+          parsed = candidateUrl;
+        }
+      } catch {
+        // Lanjut ke kandidat URL berikutnya.
+      }
+    }
+  }
+
+  if (!parsed) {
     return {
       ok: false,
       code: "INVALID_URL",

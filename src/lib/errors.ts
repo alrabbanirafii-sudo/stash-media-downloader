@@ -5,6 +5,7 @@ export type AppErrorCode =
   | "EXPIRED_SHORT_LINK"
   | "PRIVATE_VIDEO"
   | "VIDEO_NOT_FOUND"
+  | "VIDEO_UNAVAILABLE"
   | "REGION_RESTRICTED"
   | "RATE_LIMITED"
   | "NETWORK_ERROR"
@@ -21,6 +22,8 @@ export const ERROR_MESSAGES: Record<AppErrorCode, string> = {
     "Link pendek ini sudah kedaluwarsa atau tidak ditemukan. Buka videonya di TikTok, lalu salin link baru.",
   PRIVATE_VIDEO: "Video ini privat sehingga tidak bisa diunduh.",
   VIDEO_NOT_FOUND: "Video tidak ditemukan, mungkin sudah dihapus.",
+  VIDEO_UNAVAILABLE:
+    "Video tidak bisa diakses. Pastikan akun dan videonya bersifat publik, belum dihapus, dan link sudah benar.",
   REGION_RESTRICTED: "Video ini dibatasi di wilayahmu.",
   RATE_LIMITED: "Terlalu banyak permintaan, coba lagi dalam 30 detik",
   NETWORK_ERROR: "Koneksi terputus, coba lagi.",

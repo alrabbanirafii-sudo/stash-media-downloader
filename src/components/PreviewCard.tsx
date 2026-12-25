@@ -144,6 +144,14 @@ export function PreviewCard({
           </p>
         )}
 
+        {format === "mp4" && selectedQuality === "1080p" && (
+          <p className="rounded-chip border border-border bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-ink-muted">
+            Catatan: 1080p dari TikTok sering memakai format HEVC. Jika Windows
+            Media Player tidak bisa memutar, buka lewat VLC/Chrome atau pilih
+            720p.
+          </p>
+        )}
+
         <div className="flex items-center justify-between gap-2 rounded-chip bg-surface-subtle px-3 py-2 text-xs">
           <span className="font-medium text-ink-muted">Pilihan unduhan</span>
           <span className="font-mono font-medium tabular-nums text-ink">

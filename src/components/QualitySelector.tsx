@@ -78,7 +78,17 @@ export function QualitySelector({
               </div>
               {available ? (
                 <span className="mt-0.5 text-[11px] font-medium">
-                  {isSelected ? "Dipilih" : "Tanpa watermark"}
+                  {quality === "720p"
+                    ? isSelected
+                      ? "Dipilih, H.264"
+                      : "Semua perangkat"
+                    : quality === "1080p"
+                      ? isSelected
+                        ? "Dipilih, HD (HEVC)"
+                        : "HD (bisa HEVC)"
+                      : isSelected
+                        ? "Dipilih"
+                        : "Tanpa watermark"}
                 </span>
               ) : (
                 <span className="mt-0.5 text-[11px] leading-tight text-ink-muted">

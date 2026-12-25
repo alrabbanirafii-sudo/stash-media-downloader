@@ -338,6 +338,15 @@ function mapProviderErrorMessage(message: string): AppErrorCode {
   ) {
     return "VIDEO_NOT_FOUND";
   }
+  if (
+    lower.includes("url parsing is failed") ||
+    lower.includes("please check url") ||
+    lower.includes("url is invalid") ||
+    lower.includes("data is empty") ||
+    lower.includes("unavailable")
+  ) {
+    return "VIDEO_UNAVAILABLE";
+  }
   if (lower.includes("region") || lower.includes("country") || lower.includes("geo")) {
     return "REGION_RESTRICTED";
   }

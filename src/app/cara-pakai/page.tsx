@@ -52,6 +52,11 @@ const FAQS = [
       "Daftar kualitas mengikuti file yang benar-benar tersedia dari sumber video asli. Jika sumber hanya menyediakan 540p, opsi yang lebih tinggi dinonaktifkan dengan keterangan jelas.",
   },
   {
+    question: "Kenapa video 1080p minta codec HEVC di Windows Media Player?",
+    answer:
+      "File 1080p dari TikTok sering memakai format HEVC (H.265) yang codec-nya tidak gratis di Windows Media Player bawaan. Kamu bisa memutarnya gratis memakai VLC Media Player atau Chrome/Edge, atau unduh pilihan 720p (H.264) agar langsung jalan di semua perangkat.",
+  },
+  {
     question: "Apa bedanya format MP4 dan MP3?",
     answer:
       "MP4 menyimpan video lengkap tanpa watermark beserta suara. MP3 hanya menyimpan audio saja dari video tersebut.",
