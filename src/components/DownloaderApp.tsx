@@ -1,47 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useState } from "react";
 import { getVideoInfo } from "@/app/actions";
 import { useDownload } from "@/hooks/useDownload";
-import type { DownloadFormat, VideoQuality } from "@/lib/db";
+import type { DownloadFormat, DownloadRecord, VideoQuality } from "@/lib/db";
+import {
+  loadPreferencesSafe,
+  pickInitialQuality,
+  savePreferencesSafe,
+} from "@/lib/preferences";
 import type { VideoInfo, VideoOption } from "@/types/video";
 import { DownloadButton } from "./DownloadButton";
 import { ErrorMessage } from "./ErrorMessage";
 import { LinkInput } from "./LinkInput";
 import { PreviewCard, PreviewCardSkeleton } from "./PreviewCard";
 
-const QUALITY_ORDER_DESC: readonly VideoQuality[] = [
-  "1080p",
-  "720p",
-  "540p",
-  "360p",
-];
-
-function selectAvailableQuality(
-  preferred: VideoQuality,
-  options: VideoOption[]
-): { quality: VideoQuality | null; notice: string | null } {
-  const exact = options.find(
-    (opt) => opt.format === "mp4" && opt.quality === preferred && opt.available
-  );
-  if (exact?.quality) {
-    return { quality: exact.quality, notice: null };
+const HistoryList = dynamic(
+  () => import("./HistoryList").then((mod) => mod.HistoryList),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-card border border-border bg-surface p-4 text-xs text-ink-muted">
+        Memuat riwayat...
+      </div>
+    ),
   }
-
-  for (const candidate of QUALITY_ORDER_DESC) {
-    const found = options.find(
-      (opt) => opt.format === "mp4" && opt.quality === candidate && opt.available
-    );
-    if (found?.quality) {
-      return {
-        quality: found.quality,
-        notice: `Kualitas ${preferred} tidak tersedia untuk video ini. Dipilih otomatis ke ${found.quality}.`,
-      };
-    }
-  }
-
-  return { quality: null, notice: null };
-}
+);
 
 export function DownloaderApp() {
   const [urlInput, setUrlInput] = useState("");
@@ -51,14 +36,51 @@ export function DownloaderApp() {
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   const [format, setFormat] = useState<DownloadFormat>("mp4");
+  const [defaultQuality, setDefaultQuality] = useState<VideoQuality>("720p");
   const [selectedQuality, setSelectedQuality] = useState<VideoQuality | null>(
     "720p"
   );
   const [qualityFallbackNotice, setQualityFallbackNotice] = useState<
     string | null
   >(null);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [lastRedownload, setLastRedownload] = useState<DownloadRecord | null>(
+    null
+  );
 
-  const download = useDownload();
+  const handleHistoryChange = useCallback(() => {
+    setHistoryRefreshKey((prev) => prev + 1);
+  }, []);
+
+  const download = useDownload({ onHistoryChange: handleHistoryChange });
+
+  useEffect(() => {
+    let active = true;
+    void loadPreferencesSafe().then((prefs) => {
+      if (!active) return;
+      setFormat(prefs.defaultFormat);
+      setDefaultQuality(prefs.defaultQuality);
+      setSelectedQuality(prefs.defaultQuality);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function findOption(
+    info: VideoInfo,
+    targetFormat: DownloadFormat,
+    targetQuality: VideoQuality | null
+  ): VideoOption | undefined {
+    return targetFormat === "mp3"
+      ? info.options.find((opt) => opt.format === "mp3" && opt.available)
+      : info.options.find(
+          (opt) =>
+            opt.format === "mp4" &&
+            opt.quality === targetQuality &&
+            opt.available
+        );
+  }
 
   async function fetchInfo(normalizedUrl: string) {
     download.reset();
@@ -87,26 +109,14 @@ export function DownloaderApp() {
       setFormat("mp4");
     }
 
-    const picked = selectAvailableQuality(
-      selectedQuality ?? "720p",
-      result.data.options
-    );
+    const picked = pickInitialQuality(defaultQuality, result.data.options);
     setSelectedQuality(picked.quality);
     setQualityFallbackNotice(picked.notice);
   }
 
   function handleStartDownload() {
     if (!video) return;
-    const option =
-      format === "mp3"
-        ? video.options.find((opt) => opt.format === "mp3" && opt.available)
-        : video.options.find(
-            (opt) =>
-              opt.format === "mp4" &&
-              opt.quality === selectedQuality &&
-              opt.available
-          );
-
+    const option = findOption(video, format, selectedQuality);
     if (!option) return;
 
     void download.startDownload({
@@ -121,6 +131,43 @@ export function DownloaderApp() {
     });
   }
 
+  function handleRedownload(item: DownloadRecord) {
+    setLastRedownload(item);
+    setUrlInput(item.sourceUrl);
+    setActiveUrl(item.sourceUrl);
+    setFetchError(null);
+
+    void download.startDownload({
+      sourceUrl: item.sourceUrl,
+      videoCode: item.videoCode,
+      title: item.title,
+      creatorName: item.creatorName,
+      thumbnailUrl: item.thumbnailUrl,
+      format: item.format,
+      quality: item.format === "mp3" ? null : item.quality,
+      estimatedSizeBytes: item.fileSizeBytes > 0 ? item.fileSizeBytes : null,
+    });
+  }
+
+  function handleFormatChange(nextFormat: DownloadFormat) {
+    setFormat(nextFormat);
+    setQualityFallbackNotice(null);
+    if (download.status !== "downloading") {
+      download.reset();
+    }
+    void savePreferencesSafe(nextFormat, defaultQuality);
+  }
+
+  function handleQualityChange(nextQuality: VideoQuality) {
+    setSelectedQuality(nextQuality);
+    setDefaultQuality(nextQuality);
+    setQualityFallbackNotice(null);
+    if (download.status !== "downloading") {
+      download.reset();
+    }
+    void savePreferencesSafe(format, nextQuality);
+  }
+
   function handleClear() {
     download.reset();
     setUrlInput("");
@@ -131,16 +178,7 @@ export function DownloaderApp() {
   }
 
   const canDownload = Boolean(
-    video &&
-      (format === "mp3"
-        ? video.options.some((opt) => opt.format === "mp3" && opt.available)
-        : selectedQuality &&
-          video.options.some(
-            (opt) =>
-              opt.format === "mp4" &&
-              opt.quality === selectedQuality &&
-              opt.available
-          ))
+    video && findOption(video, format, selectedQuality)
   );
 
   return (
@@ -181,6 +219,33 @@ export function DownloaderApp() {
           />
         )}
 
+        {!loading && !fetchError && !video && download.status !== "idle" && (
+          <div className="rounded-card border border-border bg-surface p-4">
+            {download.status === "error" && download.errorMessage && (
+              <div className="mb-3">
+                <ErrorMessage message={download.errorMessage} />
+              </div>
+            )}
+            <DownloadButton
+              status={download.status}
+              receivedBytes={download.receivedBytes}
+              totalBytes={download.totalBytes}
+              fileName={download.fileName}
+              cooldownSeconds={download.cooldownSeconds}
+              disabled={false}
+              onDownload={() => {
+                if (lastRedownload) {
+                  handleRedownload(lastRedownload);
+                } else {
+                  download.reset();
+                }
+              }}
+              onCancel={download.cancel}
+              onResetForNew={handleClear}
+            />
+          </div>
+        )}
+
         {!loading && !fetchError && video && (
           <PreviewCard
             video={video}
@@ -188,20 +253,8 @@ export function DownloaderApp() {
             selectedQuality={selectedQuality}
             qualityFallbackNotice={qualityFallbackNotice}
             disabled={download.status === "downloading"}
-            onFormatChange={(nextFormat) => {
-              setFormat(nextFormat);
-              setQualityFallbackNotice(null);
-              if (download.status !== "downloading") {
-                download.reset();
-              }
-            }}
-            onQualityChange={(nextQuality) => {
-              setSelectedQuality(nextQuality);
-              setQualityFallbackNotice(null);
-              if (download.status !== "downloading") {
-                download.reset();
-              }
-            }}
+            onFormatChange={handleFormatChange}
+            onQualityChange={handleQualityChange}
           >
             {download.status === "error" && download.errorMessage && (
               <ErrorMessage
@@ -230,25 +283,11 @@ export function DownloaderApp() {
           </PreviewCard>
         )}
 
-        {!loading && !fetchError && !video && (
-          <section
-            aria-label="Informasi singkat"
-            className="rounded-card border border-dashed border-border bg-surface-subtle/50 px-4 py-5 text-center"
-          >
-            <p className="text-sm font-medium text-ink">
-              Belum ada video dipilih
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-              Mendukung link{" "}
-              <span className="font-mono text-[11px]">vt.tiktok.com</span>,{" "}
-              <span className="font-mono text-[11px]">vm.tiktok.com</span>, dan{" "}
-              <span className="font-mono text-[11px]">
-                tiktok.com/@akun/video
-              </span>
-              .
-            </p>
-          </section>
-        )}
+        <HistoryList
+          refreshKey={historyRefreshKey}
+          downloading={download.status === "downloading"}
+          onRedownload={handleRedownload}
+        />
       </main>
 
       <footer className="mt-8 border-t border-border pt-4 text-xs leading-relaxed text-ink-muted">

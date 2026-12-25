@@ -2,7 +2,7 @@
 
 - Stack: Next.js App Router + Tailwind CSS v4 + Server Actions + IndexedDB (riwayat unduhan lokal di perangkat)
 - Total Task: 12
-- Selesai: 8
+- Selesai: 9
 
 ## Fase 1: Fondasi Proyek & Skema Data
 
@@ -410,7 +410,7 @@ Konteks File Referensi:
 - Acuan UX & UI: baca `DESIGN.md` (inventaris layar, state matrix, dan delegasi/aturan visual agent).
 ```
 
-### [ ] T-09: Riwayat unduhan dan preferensi terakhir
+### [x] T-09: Riwayat unduhan dan preferensi terakhir
 
 - **Kompleksitas:** MEDIUM
 - **Rekomendasi Model:** Balanced / UI Specialist Tier (Gemini Neon High / Pro, Claude Sonnet)
