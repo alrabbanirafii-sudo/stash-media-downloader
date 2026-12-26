@@ -11,11 +11,13 @@ import {
   CheckIcon,
   CloseIcon,
   DownloadIcon,
+  ExpandIcon,
   ImageIcon,
   LayersIcon,
   PlayIcon,
   VideoIcon,
 } from "./Icons";
+import { MediaLightbox } from "./MediaLightbox";
 
 interface MediaSlideCardProps {
   media: VideoInfo;
@@ -45,12 +47,14 @@ function SlideThumbnail({
   type,
   compact = false,
   onPlayPreview,
+  onPreviewPhoto,
 }: {
   src: string;
   alt: string;
   type: "video" | "photo";
   compact?: boolean;
   onPlayPreview?: () => void;
+  onPreviewPhoto?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
   const frameClass = `relative w-full overflow-hidden rounded-chip border border-border bg-surface-subtle ${
@@ -96,6 +100,22 @@ function SlideThumbnail({
     );
   }
 
+  if (onPreviewPhoto && src && !failed) {
+    return (
+      <button
+        type="button"
+        onClick={onPreviewPhoto}
+        aria-label="Perbesar foto"
+        className={`group ${frameClass} transition-colors hover:border-accent`}
+      >
+        {content}
+        <span className="pointer-events-none absolute right-1.5 bottom-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white shadow-sm transition-colors group-hover:bg-black/75">
+          <ExpandIcon className="h-3.5 w-3.5" />
+        </span>
+      </button>
+    );
+  }
+
   return <div className={frameClass}>{content}</div>;
 }
 
@@ -114,6 +134,10 @@ export function MediaSlideCard({
   onResetForNew,
 }: MediaSlideCardProps) {
   const [previewSlide, setPreviewSlide] = useState<MediaSlide | null>(null);
+  const [videoExpanded, setVideoExpanded] = useState(false);
+  const [photoLightboxIndex, setPhotoLightboxIndex] = useState<number | null>(
+    null
+  );
   const [videoError, setVideoError] = useState(false);
 
   const isDownloading = status === "downloading";
@@ -125,9 +149,23 @@ export function MediaSlideCard({
   const singleSlide = isSingle ? media.slides[0] : null;
   const platformLabel = PLATFORM_CONFIG[media.platform].label;
 
+  const photoSlides = media.slides.filter(
+    (slide) => slide.type === "photo" && Boolean(slide.thumbnail)
+  );
+  const activePhotoSlide =
+    photoLightboxIndex !== null ? photoSlides[photoLightboxIndex] ?? null : null;
+
   function openSlidePreview(slide: MediaSlide) {
     setVideoError(false);
+    setVideoExpanded(false);
     setPreviewSlide((prev) => (prev?.index === slide.index ? null : slide));
+  }
+
+  function openPhotoPreview(slide: MediaSlide) {
+    const idx = photoSlides.findIndex((item) => item.index === slide.index);
+    if (idx >= 0) {
+      setPhotoLightboxIndex(idx);
+    }
   }
 
   return (
@@ -145,6 +183,11 @@ export function MediaSlideCard({
               onPlayPreview={
                 singleSlide.previewVideoUrl
                   ? () => openSlidePreview(singleSlide)
+                  : undefined
+              }
+              onPreviewPhoto={
+                singleSlide.type === "photo" && singleSlide.thumbnail
+                  ? () => openPhotoPreview(singleSlide)
                   : undefined
               }
             />
@@ -180,23 +223,37 @@ export function MediaSlideCard({
         </div>
       </div>
 
-      {previewSlide?.previewVideoUrl && (
+      {previewSlide?.previewVideoUrl && !videoExpanded && (
         <div className="mt-3 rounded-control border border-border bg-surface-subtle/50 p-2.5">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-ink">
               Pratinjau · {previewSlide.label}
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setPreviewSlide(null);
-                setVideoError(false);
-              }}
-              className="inline-flex min-h-11 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
-            >
-              <CloseIcon className="h-3.5 w-3.5" />
-              <span>Tutup</span>
-            </button>
+            <div className="flex items-center gap-1">
+              {!videoError && (
+                <button
+                  type="button"
+                  onClick={() => setVideoExpanded(true)}
+                  aria-label="Perbesar pratinjau video"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-ink transition-colors hover:bg-surface"
+                >
+                  <ExpandIcon className="h-3.5 w-3.5" />
+                  <span>Perbesar</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewSlide(null);
+                  setVideoExpanded(false);
+                  setVideoError(false);
+                }}
+                className="inline-flex min-h-11 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+              >
+                <CloseIcon className="h-3.5 w-3.5" />
+                <span>Tutup</span>
+              </button>
+            </div>
           </div>
           {videoError ? (
             <p className="rounded-chip border border-warning-border/40 bg-warning-bg px-3 py-2 text-xs leading-relaxed text-warning">
@@ -209,6 +266,8 @@ export function MediaSlideCard({
               src={previewSlide.previewVideoUrl}
               poster={previewSlide.thumbnail || undefined}
               controls
+              controlsList="nofullscreen"
+              disablePictureInPicture
               playsInline
               autoPlay
               preload="metadata"
@@ -218,6 +277,47 @@ export function MediaSlideCard({
           )}
         </div>
       )}
+
+      <MediaLightbox
+        open={videoExpanded && Boolean(previewSlide?.previewVideoUrl)}
+        kind="video"
+        src={previewSlide?.previewVideoUrl ?? ""}
+        poster={previewSlide?.thumbnail || undefined}
+        label={previewSlide ? `${previewSlide.label}` : undefined}
+        onClose={() => {
+          setVideoExpanded(false);
+          setPreviewSlide(null);
+          setVideoError(false);
+        }}
+      />
+
+      <MediaLightbox
+        open={Boolean(activePhotoSlide)}
+        kind="photo"
+        src={activePhotoSlide?.thumbnail ?? ""}
+        alt={activePhotoSlide ? `${media.title} slide ${activePhotoSlide.index}` : undefined}
+        label={
+          photoSlides.length > 1 && photoLightboxIndex !== null
+            ? `Foto ${photoLightboxIndex + 1} / ${photoSlides.length}`
+            : activePhotoSlide?.label || "Foto"
+        }
+        onClose={() => setPhotoLightboxIndex(null)}
+        onPrev={
+          photoSlides.length > 1 && photoLightboxIndex !== null && photoLightboxIndex > 0
+            ? () => setPhotoLightboxIndex((prev) => (prev !== null && prev > 0 ? prev - 1 : prev))
+            : undefined
+        }
+        onNext={
+          photoSlides.length > 1 &&
+          photoLightboxIndex !== null &&
+          photoLightboxIndex < photoSlides.length - 1
+            ? () =>
+                setPhotoLightboxIndex((prev) =>
+                  prev !== null && prev < photoSlides.length - 1 ? prev + 1 : prev
+                )
+            : undefined
+        }
+      />
 
       {media.notice && (
         <p className="mt-3 rounded-chip border border-warning-border/40 bg-warning-bg px-3 py-2 text-xs leading-relaxed text-warning">
@@ -373,6 +473,11 @@ export function MediaSlideCard({
                       onPlayPreview={
                         slide.previewVideoUrl
                           ? () => openSlidePreview(slide)
+                          : undefined
+                      }
+                      onPreviewPhoto={
+                        slide.type === "photo" && slide.thumbnail
+                          ? () => openPhotoPreview(slide)
                           : undefined
                       }
                     />

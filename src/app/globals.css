@@ -109,6 +109,7 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     overflow-x: clip;
+    touch-action: manipulation;
   }
 
   a[href],

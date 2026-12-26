@@ -17,6 +17,7 @@ import type { MediaSlide, VideoInfo, VideoOption } from "@/types/video";
 import { ClipboardSuggestion } from "./ClipboardSuggestion";
 import { DownloadButton } from "./DownloadButton";
 import { ErrorMessage } from "./ErrorMessage";
+import { CloseIcon, HistoryIcon } from "./Icons";
 import { LinkInput } from "./LinkInput";
 import { PreviewCardSkeleton } from "./PreviewCardSkeleton";
 import { PwaInstallPrompt } from "./PwaInstallPrompt";
@@ -62,10 +63,27 @@ export function DownloaderApp() {
     string | null
   >(null);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [lastRedownload, setLastRedownload] = useState<DownloadRecord | null>(
     null
   );
   const shareHandledRef = useRef(false);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setHistoryOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [historyOpen]);
 
   const handleHistoryChange = useCallback(() => {
     setHistoryRefreshKey((prev) => prev + 1);
@@ -356,7 +374,18 @@ export function DownloaderApp() {
               {APP_NAME}
             </h1>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              aria-label="Buka riwayat unduhan"
+              title="Riwayat"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control border border-border-strong bg-surface text-ink transition-colors hover:bg-surface-subtle active:bg-border/50"
+            >
+              <HistoryIcon className="h-4 w-4" />
+            </button>
+            <ThemeToggle />
+          </div>
         </div>
         <p className="mt-2 text-sm text-ink-muted">
           Simpan video & foto TikTok, Instagram, dan X.
@@ -486,12 +515,47 @@ export function DownloaderApp() {
           />
         )}
 
-        <HistoryList
-          refreshKey={historyRefreshKey}
-          downloading={download.status === "downloading"}
-          onRedownload={handleRedownload}
-        />
       </main>
+
+      {historyOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Riwayat unduhan"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setHistoryOpen(false);
+            }
+          }}
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/55 sm:items-center sm:p-4"
+        >
+          <div className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-card border border-border bg-ground shadow-[var(--shadow-preview)] sm:rounded-card">
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <h2 className="text-sm font-bold text-ink">Riwayat</h2>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                aria-label="Tutup riwayat"
+                className="inline-flex min-h-11 items-center gap-1 rounded-control px-2.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
+              >
+                <CloseIcon className="h-4 w-4" />
+                <span>Tutup</span>
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <HistoryList
+                hideHeading
+                refreshKey={historyRefreshKey}
+                downloading={download.status === "downloading"}
+                onRedownload={(item) => {
+                  setHistoryOpen(false);
+                  handleRedownload(item);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       <footer className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-4 text-xs text-ink-muted">
         <span>Disimpan lokal di perangkat</span>

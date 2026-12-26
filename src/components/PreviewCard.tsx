@@ -7,7 +7,8 @@ import { formatDuration } from "@/lib/format";
 import type { VideoInfo } from "@/types/video";
 import { FormatSelector } from "./FormatSelector";
 import { QualitySelector } from "./QualitySelector";
-import { CloseIcon, PlayIcon, VideoIcon } from "./Icons";
+import { CloseIcon, ExpandIcon, PlayIcon, VideoIcon } from "./Icons";
+import { MediaLightbox } from "./MediaLightbox";
 
 interface PreviewCardProps {
   video: VideoInfo;
@@ -34,6 +35,7 @@ export function PreviewCard({
 }: PreviewCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [videoError, setVideoError] = useState(false);
 
   const mp3Option = video.options.find((opt) => opt.format === "mp3");
@@ -124,23 +126,37 @@ export function PreviewCard({
         </div>
       </div>
 
-      {isPlaying && video.previewVideoUrl && (
+      {isPlaying && !isExpanded && video.previewVideoUrl && (
         <div className="mt-3 rounded-control border border-border bg-surface-subtle/50 p-2.5">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-ink">
               Pratinjau video
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setIsPlaying(false);
-                setVideoError(false);
-              }}
-              className="inline-flex min-h-11 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
-            >
-              <CloseIcon className="h-3.5 w-3.5" />
-              <span>Tutup</span>
-            </button>
+            <div className="flex items-center gap-1">
+              {!videoError && (
+                <button
+                  type="button"
+                  onClick={() => setIsExpanded(true)}
+                  aria-label="Perbesar pratinjau video"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-ink transition-colors hover:bg-surface"
+                >
+                  <ExpandIcon className="h-3.5 w-3.5" />
+                  <span>Perbesar</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setIsExpanded(false);
+                  setVideoError(false);
+                }}
+                className="inline-flex min-h-11 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+              >
+                <CloseIcon className="h-3.5 w-3.5" />
+                <span>Tutup</span>
+              </button>
+            </div>
           </div>
           {videoError ? (
             <p className="rounded-chip border border-warning-border/40 bg-warning-bg px-3 py-2 text-xs leading-relaxed text-warning">
@@ -152,6 +168,8 @@ export function PreviewCard({
               src={video.previewVideoUrl}
               poster={video.thumbnail || undefined}
               controls
+              controlsList="nofullscreen"
+              disablePictureInPicture
               playsInline
               autoPlay
               preload="metadata"
@@ -161,6 +179,19 @@ export function PreviewCard({
           )}
         </div>
       )}
+
+      <MediaLightbox
+        open={isExpanded && Boolean(video.previewVideoUrl)}
+        kind="video"
+        src={video.previewVideoUrl ?? ""}
+        poster={video.thumbnail || undefined}
+        label={video.title}
+        onClose={() => {
+          setIsExpanded(false);
+          setIsPlaying(false);
+          setVideoError(false);
+        }}
+      />
 
       {video.notice && (
         <p className="mt-3 rounded-chip border border-warning-border/40 bg-warning-bg px-3 py-2 text-xs leading-relaxed text-warning">
@@ -195,14 +226,6 @@ export function PreviewCard({
             className="rounded-chip border border-warning-border/40 bg-warning-bg px-3 py-2 text-xs leading-relaxed text-warning"
           >
             {qualityFallbackNotice}
-          </p>
-        )}
-
-        {video.platform === "tiktok" && format === "mp4" && selectedQuality === "1080p" && (
-          <p className="rounded-chip border border-border bg-surface-subtle px-3 py-2 text-xs leading-relaxed text-ink-muted">
-            Catatan: 1080p dari TikTok sering memakai format HEVC. Jika Windows
-            Media Player tidak bisa memutar, buka lewat VLC/Chrome atau pilih
-            720p.
           </p>
         )}
 

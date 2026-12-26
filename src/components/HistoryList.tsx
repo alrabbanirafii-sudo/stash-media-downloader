@@ -27,6 +27,7 @@ type HistoryFilter = "all" | Platform;
 interface HistoryListProps {
   refreshKey: number;
   downloading?: boolean;
+  hideHeading?: boolean;
   onRedownload: (item: DownloadRecord) => void;
 }
 
@@ -100,6 +101,7 @@ function HistoryThumbnail({
 export function HistoryList({
   refreshKey,
   downloading = false,
+  hideHeading = false,
   onRedownload,
 }: HistoryListProps) {
   const [filter, setFilter] = useState<HistoryFilter>("all");
@@ -211,23 +213,35 @@ export function HistoryList({
       : PLATFORM_CONFIG[filter].emptyHistoryText;
 
   return (
-    <section aria-labelledby="history-heading" className="space-y-3 pt-1">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="history-heading" className="text-sm font-bold text-ink">
-          Riwayat
-        </h2>
+    <section
+      aria-labelledby={hideHeading ? undefined : "history-heading"}
+      aria-label={hideHeading ? "Daftar riwayat unduhan" : undefined}
+      className="space-y-3"
+    >
+      {(!hideHeading || items.length > 0) && (
+        <div className="flex items-center justify-between gap-2">
+          {!hideHeading ? (
+            <h2 id="history-heading" className="text-sm font-bold text-ink">
+              Riwayat
+            </h2>
+          ) : (
+            <span className="text-xs font-medium text-ink-muted">
+              {items.length} tersimpan lokal
+            </span>
+          )}
 
-        {items.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setDialog({ kind: "all" })}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border bg-surface px-3 text-xs font-medium text-error transition-colors hover:border-error-border hover:bg-error-bg"
-          >
-            <TrashIcon className="h-3.5 w-3.5" />
-            <span>Hapus</span>
-          </button>
-        )}
-      </div>
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setDialog({ kind: "all" })}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-border bg-surface px-3 text-xs font-medium text-error transition-colors hover:border-error-border hover:bg-error-bg"
+            >
+              <TrashIcon className="h-3.5 w-3.5" />
+              <span>Hapus</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {showControls && (
         <div
